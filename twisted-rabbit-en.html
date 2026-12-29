@@ -274,6 +274,39 @@
     .work-body{padding:34px 32px;align-self:center}
   }
 
+
+  /* --- canciones --- */
+  .song{margin-top:0}
+  .song .work-art{padding:18px;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%, rgba(140,30,40,.22), transparent 68%), var(--jade)}
+  .song .work-art img{width:100%;height:auto;display:block;image-rendering:auto;
+    box-shadow:0 18px 44px rgba(0,0,0,.55);border:1px solid rgba(201,162,39,.35)}
+  .song-note p{font-size:15.5px;color:#CDDCD5}
+  .song-note .sign{font-size:19px;margin:4px 0 0}
+  .song-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px}
+  .song-actions .btn{display:inline-flex;align-items:center;gap:9px}
+  .song-actions .btn svg{width:14px;height:14px;fill:currentColor;flex:none}
+  @media(min-width:820px){
+    .song{grid-template-columns:1fr 1.15fr;align-items:start}
+    .song .work-art{position:sticky;top:78px;align-self:start}
+    .song .work-body{align-self:start}
+  }
+  @media(max-width:480px){
+    .nav-in{gap:10px;padding:10px 14px}
+    .nav-name{display:none}
+    .nav-links{gap:11px}
+    .nav-in a{font-size:10px;letter-spacing:.1em}
+    .song .work-art{padding:12px}
+    .song .work-body{padding:22px 18px 24px}
+    .song-actions .btn{width:100%;justify-content:center}
+  }
+  @media(max-width:359px){
+    .nav-in{gap:8px;padding:10px 10px}
+    .nav-links{gap:8px}
+    .nav-in a{font-size:9.5px;letter-spacing:.06em}
+    .lang{padding:3px 6px}
+  }
+
   /* --- precios --- */
   .tiers{display:grid;gap:16px;grid-template-columns:1fr}
   @media(min-width:720px){.tiers{grid-template-columns:repeat(3,1fr)}}
@@ -393,6 +426,7 @@
     <span class="nav-name">Twisted Rabbit</span>
     <div class="nav-links">
       <a href="#obras">Work</a>
+      <a href="#canciones">Songs</a>
       <a href="#cosmo">Cosmo</a>
       <a href="#contacto">Contact</a>
       <a class="lang" href="index.html">ES</a>
@@ -495,8 +529,37 @@
     </article>
   </section>
 
+  <section id="canciones" class="reveal">
+    <div class="sec-head"><span class="num">II</span><h2>Songs</h2></div>
+
+    <article class="work track song" id="el-costo-de-ser">
+      <div class="work-art">
+        <img src="assets/el-costo-de-ser.jpg" alt="Cover of El costo de ser: a woman seen from behind with black wings facing a radial light" width="1500" height="1118">
+        <span class="stamp">Song</span>
+      </div>
+      <div class="work-body">
+        <p class="eyebrow">Original song</p>
+        <h3>El costo de ser</h3>
+        <p class="sub">Cosmo Berry · 4:28</p>
+        <div class="song-note">
+          <p>For a long time I thought what I lost was a bad thing, but it freed me from a life I questioned without changing. I was tied to my ego. Ego isn't bad. What matters is what you choose to do with it.</p>
+          <p>Thank you, Jung, for reminding me how to walk. Even in the womb we danced without asking permission. We get one instant of existence, and I choose to add my own spark to mine.</p>
+          <p>Thank you so much for listening and for your time, the most valuable thing we have. Legend says Alexander the Great had his hand left hanging from his coffin, open and empty, to show that in the end we take nothing with us. So do something with your time.</p>
+          <p>This song is in Spanish.</p>
+          <p class="sign">— Cosmo Berry</p>
+        </div>
+        <hr class="rule">
+        <audio controls preload="none" src="assets/el-costo-de-ser.mp3"></audio>
+        <div class="song-actions">
+          <a class="btn" download="Cosmo Berry - El costo de ser.mp3" href="assets/el-costo-de-ser.mp3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>Download MP3</a>
+        </div>
+        <p class="hint">Turn it up.</p>
+      </div>
+    </article>
+  </section>
+
   <section id="tienda" class="reveal">
-    <div class="sec-head"><span class="num">II</span><h2>What's next</h2></div>
+    <div class="sec-head"><span class="num">III</span><h2>What's next</h2></div>
     <div class="tiers">
       <div class="tier">
         <p class="eyebrow">Comic</p>
@@ -517,7 +580,7 @@
   </section>
 
   <section id="cosmo" class="reveal">
-    <div class="sec-head"><span class="num">III</span><h2>Cosmo</h2></div>
+    <div class="sec-head"><span class="num">IV</span><h2>Cosmo</h2></div>
     <div class="bio">
       <div>
         <div class="portrait"><img src="assets/cosmo-portrait.jpg" alt="Cosmo, founder of Twisted Rabbit Stories"></div>
