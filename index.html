@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Twisted Rabbit Stories — Cosmo</title>
-<meta name="description" content="Estudio independiente de cómics y juegos. Bob: una aventura espacial. Palu.">
+<meta name="description" content="Independent comic and game studio. Bob: a space adventure. Palu.">
 <meta name="theme-color" content="#05100D">
+<link rel="alternate" hreflang="en" href="https://twistedrabbitstories.com/">
+<link rel="alternate" hreflang="es" href="https://twistedrabbitstories.com/twisted-rabbit-es.html">
+<link rel="alternate" hreflang="x-default" href="https://twistedrabbitstories.com/">
 <link rel="icon" href="assets/favicon-and-nav-icon.png?v=original">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -307,6 +310,18 @@
     .lang{padding:3px 6px}
   }
 
+
+  /* --- fechas de canciones --- */
+  .song-date{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:-6px 0 14px}
+  .song + .track{margin-top:26px}
+
+  /* --- cosmo: solo la foto y "Hello there." --- */
+  .cosmo-hello{text-align:center}
+  .cosmo-hello .portrait{width:min(240px,60vw);margin:0 auto}
+  .hello{font-family:var(--display);font-style:italic;font-weight:400;
+    font-size:clamp(24px,5.6vw,34px);line-height:1.7;color:var(--gold-lite);
+    margin:9rem 0 0;text-shadow:0 0 24px rgba(201,162,39,.22)}
+
   /* --- precios --- */
   .tiers{display:grid;gap:16px;grid-template-columns:1fr}
   @media(min-width:720px){.tiers{grid-template-columns:repeat(3,1fr)}}
@@ -332,6 +347,34 @@
     html{scroll-behavior:auto}
   }
 </style>
+<script>
+/* Language: English is the default at /. Spanish devices go to the Spanish page unless the visitor chose a language with the toggle. */
+(function(){
+  var KEY = 'tr-lang';
+  var page = 'en';
+  function saved(){ try { return localStorage.getItem(KEY); } catch(e) { return null; } }
+  function go(url){ location.replace(url + location.search + location.hash); }
+  var pref = saved();
+  if (page === 'en') {
+    var want = pref;
+    if (want !== 'en' && want !== 'es') {
+      var l = (navigator.languages && navigator.languages.length) ? navigator.languages[0] : navigator.language;
+      want = /^es/i.test(l || '') ? 'es' : 'en';
+    }
+    if (want === 'es') go('twisted-rabbit-es.html');
+  } else if (pref === 'en') {
+    go('./');
+  }
+  document.addEventListener('DOMContentLoaded', function(){
+    var t = document.querySelector('a.lang');
+    if (!t) return;
+    t.addEventListener('click', function(ev){
+      try { localStorage.setItem(KEY, t.getAttribute('data-lang')); } catch(e) {}
+      if (location.hash) { ev.preventDefault(); location.href = t.getAttribute('href').split('#')[0] + location.hash; }
+    });
+  });
+})();
+</script>
 </head>
 <body>
 
@@ -425,11 +468,11 @@
     <img src="assets/favicon-and-nav-icon.png?v=original" alt="">
     <span class="nav-name">Twisted Rabbit</span>
     <div class="nav-links">
-      <a href="#obras">Obras</a>
-      <a href="#canciones">Canciones</a>
+      <a href="#canciones">Songs</a>
+      <a href="#obras">Work</a>
       <a href="#cosmo">Cosmo</a>
-      <a href="#contacto">Contacto</a>
-      <a class="lang" href="twisted-rabbit-en.html">EN</a>
+      <a href="#contacto">Contact</a>
+      <a class="lang" href="twisted-rabbit-es.html" data-lang="es" hreflang="es" lang="es">ES</a>
     </div>
   </div>
 </nav>
@@ -454,7 +497,7 @@
 
     <div class="logo-stage">
       <img src="assets/logo-twisted-rabbit-stories.png?v=original" alt="Twisted Rabbit Stories">
-    <p class="eyebrow">Estudio independiente · San Diego</p>
+    <p class="eyebrow">Independent studio</p>
     </div>
     <h1 class="sr">Twisted Rabbit Stories</h1>
     <div class="walk" aria-hidden="true">
@@ -466,147 +509,140 @@
     </div>
     <p class="lede quote">&ldquo;To be great, you also have to take great risks.&rdquo;</p>
     <div class="btn-row">
-      <a class="btn" href="#obras">Ver las obras</a>
-      <a class="btn btn--ghost" href="#contacto">Escríbeme</a>
+      <a class="btn" href="#obras">See the work</a>
+      <a class="btn btn--ghost" href="#contacto">Get in touch</a>
     </div>
   </header>
 
 
+  <section id="canciones" class="reveal">
+    <div class="sec-head"><span class="num">I</span><h2>Songs</h2></div>
+
+    <article class="work track song" id="el-costo-de-ser">
+      <div class="work-art">
+        <img src="assets/el-costo-de-ser.jpg" alt="Cover of El costo de ser: a woman seen from behind with black wings facing a radial light" width="1500" height="1118">
+        <span class="stamp">Song</span>
+      </div>
+      <div class="work-body">
+        <h3>El costo de ser</h3>
+        <p class="sub">Cosmo Berry · 4:28</p>
+        <p class="song-date">Published December 28, 2026</p>
+        <div class="song-note">
+          <p>For a long time I thought what I lost was a bad thing, but it freed me from a life I questioned without changing. I was tied to my ego. Ego isn't bad. What matters is what you choose to do with it.</p>
+          <p>Thank you, Jung, for reminding me how to walk. Even in the womb we danced without asking permission. We get one instant of existence, and I choose to add my own spark to mine.</p>
+          <p>Thank you so much for listening and for your time, the most valuable thing we have. Legend says Alexander the Great had his hand left hanging from his coffin, open and empty, to show that in the end we take nothing with us. So do something with your time.</p>
+          <p>This song is in Spanish.</p>
+          <p class="sign">— Cosmo Berry</p>
+        </div>
+        <hr class="rule">
+        <audio controls preload="none" src="assets/el-costo-de-ser.mp3"></audio>
+        <div class="song-actions">
+          <a class="btn" download="Cosmo Berry - El costo de ser.mp3" href="assets/el-costo-de-ser.mp3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>Download MP3</a>
+        </div>
+        <p class="hint">Turn it up.</p>
+      </div>
+    </article>
+
+    <article class="work track" id="danza">
+      <div class="work-art">
+        <img src="danza.jpg" alt="A rabbit in a green suit dancing outside the Teatro Danza at sunset">
+        <span class="stamp">Music</span>
+      </div>
+      <div class="work-body">
+        <p class="eyebrow">From the world of Twisted Rabbit</p>
+        <h3>Teatro Danza</h3>
+        <p class="sub">Original piece · 4 min</p>
+        <p class="song-date">Published August 28, 2026</p>
+        <p>One sunset, one green suit, and someone who couldn't help dancing before going in.</p>
+        <audio controls preload="none" src="danza.mp3"></audio>
+        <div class="song-actions">
+          <a class="btn" download="Cosmo Berry - Teatro Danza.mp3" href="danza.mp3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>Download MP3</a>
+        </div>
+        <p class="hint">Turn it up.</p>
+      </div>
+    </article>
+  </section>
+
   <section id="obras" class="reveal">
-    <div class="sec-head"><span class="num">I</span><h2>Obras</h2><span class="jump"><a href="#bob">Bob</a><a href="#palu">Palu</a><a href="#danza">Danza</a></span></div>
+    <div class="sec-head"><span class="num">II</span><h2>Work</h2><span class="jump"><a href="#bob">Bob</a><a href="#palu">Palu</a></span></div>
 
     <article class="work" id="bob">
       <div class="work-art work-art--cover">
-        <img src="assets/bob-leo-cover.jpg" alt="Portada de LEO: A Space Experiment">
-        <span class="stamp">Cómic</span>
+        <img src="assets/bob-leo-cover.jpg" alt="Cover of LEO: A Space Experiment">
+        <span class="stamp">Comic</span>
       </div>
       <div class="work-body">
-        <p class="eyebrow">Una aventura espacial</p>
+        <p class="eyebrow">A space adventure</p>
         <h3>Bob</h3>
-        <p class="sub">LEO: A Space Experiment · Temporada 1</p>
-        <p>Diecisiete años. A Bob le va mal en la escuela y lo tapa con un ego enorme: molesta a los demás, se hace el grande, y por eso casi todos se alejan de él. Todo lo hace para impresionar a alguien que lo esté viendo. En casa el papá siempre está trabajando y la mamá siempre está en otro lado, impresionando a otros. Le quedan pocos años de escuela, los demás ya van avanzando, y él no deja de compararse. Entonces pasa algo que nadie vio venir, y a Bob le cae encima un propósito que nadie había escrito para él.</p>
+        <p class="sub">LEO: A Space Experiment · Season 1</p>
+        <p>Seventeen. Bob is failing at school and covers it with an ego far too big for him — he picks on the others, plays the big man, and most people keep their distance because of it. All of it is for whoever might be watching. At home his father is always working and his mother is always somewhere else, impressing other people. A few years of school left, everyone else already moving ahead, and him measuring himself against all of it. Then something happens that nobody saw coming, and Bob is handed a purpose nobody ever wrote for him.</p>
         <hr class="rule">
         <div class="cast">
-          <span class="chip">Bob · 17 años</span>
-          <span class="chip">Temporada 1</span>
-          <span class="chip">Próximamente</span>
+          <span class="chip">Bob · 17</span>
+          <span class="chip">Season 1</span>
+          <span class="chip">Coming soon</span>
         </div>
       </div>
     </article>
 
     <article class="work work--flip" id="palu">
       <div class="work-art">
-        <img src="assets/palu.jpg" alt="Palu, un personaje de madera con esmoquin, caminando por el bosque en pixel art">
-        <span class="stamp">En desarrollo</span>
+        <img src="assets/palu.jpg" alt="Palu, a wooden character in a tuxedo, walking through the forest in pixel art">
+        <span class="stamp">In development</span>
       </div>
       <div class="work-body">
-        <p class="eyebrow eyebrow--turq">Juego para iPhone</p>
+        <p class="eyebrow eyebrow--turq">iPhone game</p>
         <h3>Palu</h3>
-        <p class="sub">iOS · en desarrollo</p>
-        <p>Un juego de palitos: simple de agarrar, difícil de soltar. Palu cruza el bosque con su esmoquin puesto y esa sonrisa de quien no sabe en qué se metió.</p>
+        <p class="sub">iOS · in development</p>
+        <p>A little stick game: easy to pick up, hard to put down. Palu walks through the forest in his tuxedo, smiling like someone who has no idea what he's gotten into.</p>
         <hr class="rule">
         <div class="cast">
           <span class="chip">iOS</span>
           <span class="chip">Pixel art</span>
-          <span class="chip">Personaje: Palu</span>
+          <span class="chip">Character: Palu</span>
         </div>
-      </div>
-    </article>
-
-    <article class="work track" id="danza">
-      <div class="work-art">
-        <img src="danza.jpg" alt="Un conejo en traje verde bailando frente al Teatro Danza al atardecer">
-        <span class="stamp">Música</span>
-      </div>
-      <div class="work-body">
-        <p class="eyebrow">Del mundo de Twisted Rabbit</p>
-        <h3>Teatro Danza</h3>
-        <p class="sub">Pieza original · 4 min</p>
-        <p>Un atardecer, un traje verde y alguien que no pudo evitar bailar antes de entrar.</p>
-        <audio controls preload="none" src="danza.mp3"></audio>
-        <p class="hint">Súbele al volumen.</p>
       </div>
     </article>
   </section>
 
-  <section id="canciones" class="reveal">
-    <div class="sec-head"><span class="num">II</span><h2>Canciones</h2></div>
-
-    <article class="work track song" id="el-costo-de-ser">
-      <div class="work-art">
-        <img src="assets/el-costo-de-ser.jpg" alt="Portada de El costo de ser: una mujer de espaldas con alas negras frente a una luz radial" width="1500" height="1118">
-        <span class="stamp">Canción</span>
-      </div>
-      <div class="work-body">
-        <p class="eyebrow">Canción original</p>
-        <h3>El costo de ser</h3>
-        <p class="sub">Cosmo Berry · 4:28</p>
-        <div class="song-note">
-          <p>Por mucho tiempo pensé que lo que perdí era algo malo, pero me liberó de una vida que cuestionaba sin cambiar. Estaba atado a mi ego. El ego no es malo. Lo que importa es lo que eliges hacer con él.</p>
-          <p>Gracias, Jung, por recordarme cómo caminar. Incluso en el vientre bailábamos sin pedir permiso. Tenemos un instante de existencia, y yo elijo ponerle mi propia chispa al mío.</p>
-          <p>Muchas gracias por escuchar y por tu tiempo, lo más valioso que tenemos. Cuenta la leyenda que Alejandro Magno pidió que dejaran su mano colgando fuera del ataúd, abierta y vacía, para mostrar que al final no nos llevamos nada. Así que haz algo con tu tiempo.</p>
-          <p class="sign">— Cosmo Berry</p>
-        </div>
-        <hr class="rule">
-        <audio controls preload="none" src="assets/el-costo-de-ser.mp3"></audio>
-        <div class="song-actions">
-          <a class="btn" download="Cosmo Berry - El costo de ser.mp3" href="assets/el-costo-de-ser.mp3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>Descargar MP3</a>
-        </div>
-        <p class="hint">Súbele al volumen.</p>
-      </div>
-    </article>
-  </section>
 
   <section id="tienda" class="reveal">
-    <div class="sec-head"><span class="num">III</span><h2>Lo que viene</h2></div>
+    <div class="sec-head"><span class="num">III</span><h2>What's next</h2></div>
     <div class="tiers">
       <div class="tier">
-        <p class="eyebrow">Cómic</p>
-        <span class="price soon">Próximamente</span>
-        <p>LEO: A Space Experiment, temporada 1.</p>
+        <p class="eyebrow">Comic</p>
+        <span class="price soon">Coming soon</span>
+        <p>LEO: A Space Experiment, season 1.</p>
       </div>
       <div class="tier feature">
-        <p class="eyebrow">Edición física</p>
-        <span class="price soon">Próximamente</span>
-        <p>Cómic impreso y coleccionables.</p>
+        <p class="eyebrow">Physical edition</p>
+        <span class="price soon">Coming soon</span>
+        <p>Printed comic and collectibles.</p>
       </div>
       <div class="tier">
         <p class="eyebrow">Palu</p>
-        <span class="price soon">Próximamente</span>
-        <p>El juego, para iPhone.</p>
+        <span class="price soon">Coming soon</span>
+        <p>The game, for iPhone.</p>
       </div>
     </div>
   </section>
 
-  <section id="cosmo" class="reveal">
-    <div class="sec-head"><span class="num">IV</span><h2>Cosmo</h2></div>
-    <div class="bio">
-      <div>
-        <div class="portrait"><img src="assets/cosmo-portrait.jpg" alt="Cosmo, fundador de Twisted Rabbit Stories"></div>
-        <p>Que hablen las obras aquí adentro y el trabajo que viene: historias hechas para que cuestiones lo que ves y lo que has hecho. No tienen que ser mi bien ni el mal de otros — varias perspectivas en distintas mentes. ¿Qué harás con ello?</p>
-        <p>Para las antiguas y futuras generaciones, y para quien simplemente disfrute un momento. Disfruta y haz algo con ello.</p>
-        <p class="sign">— Raymundo Auna Jr.</p>
-      </div>
-      <dl class="facts">
-        <div><dt>Estudio</dt><dd>Twisted Rabbit Stories™</dd></div>
-        <div><dt>Base</dt><dd>San Diego, California</dd></div>
-        <div><dt>Formatos</dt><dd>Cómic, juegos, figuras</dd></div>
-        <div><dt>Temas</dt><dd>Ciencia ficción · Aventura</dd></div>
-      </dl>
-    </div>
+  <section id="cosmo" class="reveal cosmo-hello" aria-label="Cosmo">
+    <div class="portrait"><img src="assets/cosmo-portrait.jpg" alt="Cosmo, founder of Twisted Rabbit Stories"></div>
+    <p class="hello">Hello there.</p>
   </section>
 
   <div class="cta" id="contacto">
-    <p class="eyebrow">Contacto</p>
-    <h2>Escríbeme</h2>
+    <p class="eyebrow">Contact</p>
+    <h2>Get in touch</h2>
     <div class="deco"><span></span><i></i><span></span></div>
-    <p style="max-width:440px;margin:0 auto;color:var(--dim)">Para avisos de lanzamiento, colaboraciones o preguntas sobre el estudio.</p>
+    <p style="max-width:440px;margin:0 auto;color:var(--dim)">For launch news, collaborations, or questions about the studio.</p>
     <div class="btn-row">
       <a class="btn" href="mailto:cosmo@twistedrabbitstories.com">cosmo@twistedrabbitstories.com</a>
       <a class="btn btn--ghost" href="https://www.instagram.com/r_abbit8/" target="_blank" rel="noopener noreferrer">Instagram · Twisted Rabbit Stories</a>
-      <a class="btn btn--ghost" href="https://x.com/_Cosmoberry" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:currentColor;vertical-align:-2px;margin-right:7px;flex-shrink:0"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>Sigue a Cosmo, el escritor</a>
+      <a class="btn btn--ghost" href="https://x.com/_Cosmoberry" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:currentColor;vertical-align:-2px;margin-right:7px;flex-shrink:0"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>Follow Cosmo, the writer</a>
     </div>
-    <p style="margin-top:18px;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);opacity:.72">YouTube y más plataformas · Próximamente</p>
+    <p style="margin-top:18px;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);opacity:.72">YouTube &amp; more platforms · Coming soon</p>
   </div>
 
   <footer>© <span id="y">2026</span> Twisted Rabbit Stories™</footer>
