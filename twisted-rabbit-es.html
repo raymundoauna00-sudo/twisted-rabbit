@@ -326,7 +326,7 @@
   }
 
 
-  /* --- La voluntad sigue (preparada, sin publicar) --- */
+  /* --- La voluntad sigue --- */
   .song-lyrics{margin-top:4px}
   .song-lyrics summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:9px;
     font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-lite);
@@ -338,8 +338,8 @@
   .song-lyrics .lyr-title{font-family:var(--display);font-style:italic;font-size:24px;color:var(--gold-lite);margin:0 0 14px}
   .song-lyrics .lyr-stanza{font-size:16px;line-height:1.75;color:#CDDCD5;margin:0 0 18px}
   .song-lyrics .lyr-label{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
-  .song-player-slot{margin-top:6px;border:1px dashed rgba(201,162,39,.5);padding:16px 18px;text-align:center}
-  .work-body .song-player-slot p{margin:0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  /* portrait cover: show the whole image, figure and wings included */
+  #la-voluntad-sigue .work-art img{width:auto;max-width:100%;max-height:min(86vh,820px);object-fit:contain;object-position:center}
   .song + .song{margin-top:26px}
 
   /* --- fechas de canciones --- */
@@ -550,18 +550,30 @@
   <section id="canciones" class="reveal">
     <div class="sec-head"><span class="num">I</span><h2>Canciones</h2></div>
 
-    <!-- La voluntad sigue: PREPARED, NOT PUBLISHED. Cover is a placeholder until a still is taken from the video. -->
     <article class="work track song" id="la-voluntad-sigue">
       <div class="work-art">
-        <!-- COVER SLOT: replace assets/la-voluntad-sigue.jpg with a frame from the song video -->
-        <img src="assets/la-voluntad-sigue.jpg" alt="Portada provisional de La voluntad sigue (imagen del video pendiente)" width="1500" height="1118">
+        <img src="assets/la-voluntad-sigue.jpg" alt="Portada de La voluntad sigue: un hombre alado visto de espaldas en un pasillo turquesa con código que dice COSMO BERRY" width="1500" height="2000">
         <span class="stamp">Canción</span>
       </div>
       <div class="work-body">
         <h3>La voluntad sigue</h3>
         <p class="sub">Cosmo Berry · 4 min</p>
-        <p class="song-date">Próximamente</p>
+        <p class="song-date">Publicado el 31 de diciembre de 2026</p>
         <div class="song-note">
+          <p>The will continues.</p>
+          <p>Even when it’s broken.<br>
+          Even when it comes from people who are no longer here, or from earlier versions of yourself.<br>
+          Even when others already told you what your purpose was supposed to be.</p>
+          <p>Most people never question it. They just carry it.</p>
+          <p>That’s why the song.<br>
+          Because continuing is a decision.<br>
+          And not continuing is also a decision.</p>
+          <p>As a kid I played piano.<br>
+          Before, something like this took months.<br>
+          Now, with what I already knew and with artificial intelligence, it took a few days.<br>
+          I’m grateful for that.</p>
+          <p>I’m sharing it.</p>
+          <p>#LaVoluntadSigue #MusicaOscura #Nietzsche #IndieEspañol #CosmoBerry</p>
           <p>Letra en español.</p>
         </div>
         <details class="song-lyrics">
@@ -652,14 +664,11 @@
           </div>
         </details>
         <hr class="rule">
-        <!-- PLAYER SLOT (la-voluntad-sigue): when the media is available, replace the div below with one of:
-             <audio controls preload="none" src="assets/la-voluntad-sigue.mp3"></audio>
-             <video controls preload="none" poster="assets/la-voluntad-sigue.jpg" src="assets/la-voluntad-sigue.mp4" style="width:100%"></video>
-             or a link (YouTube / Instagram) using the .song-actions button style. -->
-        <div class="song-player-slot" data-player-slot="la-voluntad-sigue">
-          <p>Reproductor: espacio reservado para el audio o el video</p>
+        <audio controls preload="none" src="assets/la-voluntad-sigue.mp3"></audio>
+        <div class="song-actions">
+          <a class="btn" download="Cosmo Berry - La voluntad sigue.mp3" href="assets/la-voluntad-sigue.mp3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>Descargar MP3</a>
         </div>
-        <!-- DOWNLOAD SLOT: <div class="song-actions"><a class="btn" download="Cosmo Berry - La voluntad sigue.mp3" href="assets/la-voluntad-sigue.mp3">...</a></div> -->
+        <!-- Future video for La voluntad sigue can go here (e.g. <video controls poster="assets/la-voluntad-sigue.jpg" src="..."></video> or a YouTube/Instagram link). -->
         <p class="hint">Súbele al volumen.</p>
       </div>
     </article>
