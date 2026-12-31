@@ -326,6 +326,22 @@
   }
 
 
+  /* --- La voluntad sigue (preparada, sin publicar) --- */
+  .song-lyrics{margin-top:4px}
+  .song-lyrics summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:9px;
+    font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-lite);
+    border:1px solid rgba(201,162,39,.45);padding:8px 14px}
+  .song-lyrics summary::-webkit-details-marker{display:none}
+  .song-lyrics summary::before{content:"+";font-size:15px;line-height:1;color:var(--gold)}
+  .song-lyrics[open] summary::before{content:"\2212"}
+  .song-lyrics .lyr-body{margin-top:18px;padding-left:16px;border-left:1px solid rgba(201,162,39,.28)}
+  .song-lyrics .lyr-title{font-family:var(--display);font-style:italic;font-size:24px;color:var(--gold-lite);margin:0 0 14px}
+  .song-lyrics .lyr-stanza{font-size:16px;line-height:1.75;color:#CDDCD5;margin:0 0 18px}
+  .song-lyrics .lyr-label{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+  .song-player-slot{margin-top:6px;border:1px dashed rgba(201,162,39,.5);padding:16px 18px;text-align:center}
+  .work-body .song-player-slot p{margin:0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .song + .song{margin-top:26px}
+
   /* --- fechas de canciones --- */
   .song-date{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:-6px 0 14px}
   .song + .track{margin-top:26px}
@@ -533,6 +549,120 @@
 
   <section id="canciones" class="reveal">
     <div class="sec-head"><span class="num">I</span><h2>Canciones</h2></div>
+
+    <!-- La voluntad sigue: PREPARED, NOT PUBLISHED. Cover is a placeholder until a still is taken from the video. -->
+    <article class="work track song" id="la-voluntad-sigue">
+      <div class="work-art">
+        <!-- COVER SLOT: replace assets/la-voluntad-sigue.jpg with a frame from the song video -->
+        <img src="assets/la-voluntad-sigue.jpg" alt="Portada provisional de La voluntad sigue (imagen del video pendiente)" width="1500" height="1118">
+        <span class="stamp">Canción</span>
+      </div>
+      <div class="work-body">
+        <h3>La voluntad sigue</h3>
+        <p class="sub">Cosmo Berry · 4 min</p>
+        <p class="song-date">Próximamente</p>
+        <div class="song-note">
+          <p>Letra en español.</p>
+        </div>
+        <details class="song-lyrics">
+          <summary>Letra</summary>
+          <div class="lyr-body" lang="es">
+            <p class="lyr-title">La voluntad sigue</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Verse 1]</span><br>
+            Dentro de la oscuridad<br>
+            tienes presencia<br>
+            pero recuerda<br>
+            antes de ella<br>
+            ya existía la esencia</p>
+            <p class="lyr-stanza">Somos tan egoístas<br>
+            al pensar y sentir<br>
+            que tenemos el tiempo<br>
+            infinito al vivir</p>
+            <p class="lyr-stanza">Cuento y leo<br>
+            retomo y tomo la acción<br>
+            y aunque el miedo me mire<br>
+            no suelto la intención</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Pre-Chorus]</span><br>
+            Un demonio en el texto<br>
+            susurra al pasar<br>
+            otro te quiere tumbar<br>
+            te quiere soltar</p>
+            <p class="lyr-stanza">Pero algo en el pecho<br>
+            me vuelve a decir<br>
+            que lo que soy de verdad<br>
+            también sabe seguir</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Chorus]</span><br>
+            La voluntad sigue<br>
+            la voluntad sigue<br>
+            aunque todo se rompa<br>
+            la voluntad sigue</p>
+            <p class="lyr-stanza">La voluntad sigue<br>
+            la voluntad sigue<br>
+            si me llaman al fondo<br>
+            yo no me rendí</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Verse 2]</span><br>
+            Nietzsche lo mencionó<br>
+            en su retorno<br>
+            y en cada caída<br>
+            yo aprendo el contorno</p>
+            <p class="lyr-stanza">No hay noche tan larga<br>
+            que borre la voz<br>
+            si guardo la esencia<br>
+            si me guardo yo</p>
+            <p class="lyr-stanza">Y si la duda me toca<br>
+            la miro de frente<br>
+            porque el alma se forma<br>
+            cuando insiste y resiste</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Pre-Chorus]</span><br>
+            Un demonio en el texto<br>
+            susurra al pasar<br>
+            otro te quiere tumbar<br>
+            te quiere doblar</p>
+            <p class="lyr-stanza">Pero algo en el pecho<br>
+            me vuelve a decir<br>
+            que lo que soy de verdad<br>
+            me hizo seguir</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Chorus]</span><br>
+            La voluntad sigue<br>
+            la voluntad sigue<br>
+            aunque todo se rompa<br>
+            la voluntad sigue</p>
+            <p class="lyr-stanza">La voluntad sigue<br>
+            la voluntad sigue<br>
+            si me llaman al fondo<br>
+            yo no me rendí</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Bridge]</span><br>
+            Dentro de la oscuridad<br>
+            también hay pulso<br>
+            si escucho la raíz<br>
+            no me pierdo del mundo</p>
+            <p class="lyr-stanza">No vine a durar un rato<br>
+            vine a permanecer<br>
+            y aunque el tiempo me mienta<br>
+            yo vuelvo a nacer</p>
+            <p class="lyr-stanza"><span class="lyr-label">[Chorus]</span><br>
+            La voluntad sigue<br>
+            la voluntad sigue<br>
+            aunque todo se rompa<br>
+            la voluntad sigue</p>
+            <p class="lyr-stanza">La voluntad sigue<br>
+            la voluntad sigue<br>
+            si me llaman al fondo<br>
+            yo no me rendí</p>
+          </div>
+        </details>
+        <hr class="rule">
+        <!-- PLAYER SLOT (la-voluntad-sigue): when the media is available, replace the div below with one of:
+             <audio controls preload="none" src="assets/la-voluntad-sigue.mp3"></audio>
+             <video controls preload="none" poster="assets/la-voluntad-sigue.jpg" src="assets/la-voluntad-sigue.mp4" style="width:100%"></video>
+             or a link (YouTube / Instagram) using the .song-actions button style. -->
+        <div class="song-player-slot" data-player-slot="la-voluntad-sigue">
+          <p>Reproductor: espacio reservado para el audio o el video</p>
+        </div>
+        <!-- DOWNLOAD SLOT: <div class="song-actions"><a class="btn" download="Cosmo Berry - La voluntad sigue.mp3" href="assets/la-voluntad-sigue.mp3">...</a></div> -->
+        <p class="hint">Súbele al volumen.</p>
+      </div>
+    </article>
 
     <article class="work track song" id="el-costo-de-ser">
       <div class="work-art">
