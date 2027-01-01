@@ -441,45 +441,39 @@ window.PaluSprites = (() => {
     return c;
   }
 
-  // 7g. Stick Bob's LEFT Wooden 4-Finger Hand (for his stretchy-arm pickup superpower!)
+  // 7g. Stick Bob's LEFT Wooden 4-Finger Hand (crisp 48x48 16-bit detail for stretchy superpower!)
   function createLeftHand(closed) {
-    const { c, ctx } = makeCanvas(28, 28);
-    // Wooden palm
-    ctx.fillStyle = "#472d14";
-    ctx.fillRect(8, 12, 12, 12);
-    ctx.fillStyle = "#9c713f";
-    ctx.fillRect(9, 13, 10, 10);
-    ctx.fillStyle = "#b88a52";
-    ctx.fillRect(10, 14, 3, 8);
-    // EXACTLY 4 WOODEN FINGERS (thumb on right + 3 fingers on top!)
-    if (closed) {
-      // Grabbing pose — 4 curled wooden fingers
-      ctx.fillStyle = "#472d14";
-      ctx.fillRect(7, 8, 4, 6);
-      ctx.fillRect(12, 7, 4, 7);
-      ctx.fillRect(17, 8, 4, 6);
-      ctx.fillRect(19, 14, 6, 5); // thumb
+    const { c, ctx } = makeCanvas(48, 48);
+
+    function woodRect(x, y, w, h) {
+      ctx.fillStyle = "#3f2610";
+      ctx.fillRect(x, y, w, h);
       ctx.fillStyle = "#9c713f";
-      ctx.fillRect(8, 9, 2, 4);
-      ctx.fillRect(13, 8, 2, 5);
-      ctx.fillRect(18, 9, 2, 4);
-      ctx.fillRect(20, 15, 4, 3);
-    } else {
-      // Open reaching pose — 4 outstretched wooden fingers!
-      ctx.fillStyle = "#472d14";
-      ctx.fillRect(6, 3, 4, 10);  // finger 1
-      ctx.fillRect(11, 1, 4, 12); // finger 2
-      ctx.fillRect(16, 3, 4, 10); // finger 3
-      ctx.fillRect(20, 12, 7, 5); // finger 4 (thumb)
-      ctx.fillStyle = "#9c713f";
-      ctx.fillRect(7, 4, 2, 8);
-      ctx.fillRect(12, 2, 2, 10);
-      ctx.fillRect(17, 4, 2, 8);
-      ctx.fillRect(21, 13, 5, 3);
+      ctx.fillRect(x + 2, y + 2, Math.max(1, w - 4), Math.max(1, h - 4));
       ctx.fillStyle = "#b88a52";
-      ctx.fillRect(7, 4, 1, 4);
-      ctx.fillRect(12, 2, 1, 5);
-      ctx.fillRect(17, 4, 1, 4);
+      ctx.fillRect(x + 2, y + 2, Math.max(1, Math.floor((w - 4) * 0.4)), Math.max(1, h - 4));
+      ctx.fillStyle = "#704b24";
+      ctx.fillRect(x + w - 3, y + 2, 1, Math.max(1, h - 4));
+    }
+
+    // Wooden wrist & palm
+    woodRect(13, 21, 20, 21);
+    // Subtle wood grain lines on palm
+    ctx.fillStyle = "#6e4923";
+    ctx.fillRect(19, 25, 1, 12);
+    ctx.fillRect(25, 24, 1, 13);
+
+    // EXACTLY FOUR (4) DISTINCT WOODEN FINGERS (3 top fingers + 1 side thumb!)
+    if (closed) {
+      woodRect(11, 13, 7, 11);  // finger 1 (curled)
+      woodRect(19, 11, 7, 13);  // finger 2 (curled)
+      woodRect(27, 13, 7, 11);  // finger 3 (curled)
+      woodRect(31, 23, 12, 8);  // finger 4 (thumb wrapping around!)
+    } else {
+      woodRect(10, 5, 7, 19);   // finger 1 (outstretched)
+      woodRect(19, 2, 7, 22);   // finger 2 (outstretched)
+      woodRect(28, 5, 7, 19);   // finger 3 (outstretched)
+      woodRect(32, 22, 13, 8);  // finger 4 (thumb outstretched!)
     }
     return c;
   }
