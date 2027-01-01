@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PALU 101X" />
+  <meta name="theme-color" content="#0b5260" />
+  <link rel="manifest" href="manifest.webmanifest?v=20270101e" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20270101e" />
   <title>STICK BOB (Agente B) — Planeta 101X</title>
   <style>
     * {
@@ -17,6 +21,8 @@
       user-select: none;
     }
     html, body {
+      position: fixed;
+      inset: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -25,6 +31,49 @@
       touch-action: none;
       overscroll-behavior: none;
     }
+    #pwa-banner {
+      display: none;
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: rgba(6, 24, 28, 0.94);
+      border: 1.5px solid #4dffb8;
+      color: #d8fff8;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      line-height: 1.3;
+      align-items: center;
+      gap: 8px;
+      max-width: min(92vw, 480px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    }
+    #pwa-banner.show { display: flex; }
+    #pwa-install-btn {
+      display: none;
+      background: #145b56;
+      color: #e8fff9;
+      border: 1px solid #4dffb8;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #pwa-close-btn {
+      background: transparent;
+      border: none;
+      color: #8fd4cc;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 2px 5px;
+      cursor: pointer;
+      line-height: 1;
+    }
     #stage {
       position: fixed;
       inset: 0;
@@ -32,6 +81,7 @@
       align-items: center;
       justify-content: center;
       background: radial-gradient(circle at 50% 35%, #0c2b30 0%, #040d10 75%);
+      touch-action: none;
     }
     #frame {
       position: relative;
@@ -39,6 +89,7 @@
       height: min(100vh, calc(100vw * 9 / 16));
       max-width: 100vw;
       max-height: 100vh;
+      touch-action: none;
     }
     canvas#game {
       width: 100%;
@@ -51,63 +102,99 @@
       touch-action: none;
     }
 
-    /* Twin-stick & thumb controls overlay — visible only during active gameplay */
+    /* High-res smooth Stick Bob HUD Portrait (native resolution, image-rendering: auto!) */
+    #hud-portrait {
+      position: absolute;
+      left: 46.1%;
+      top: 84.7%;
+      width: 7.8%;
+      height: 12.8%;
+      object-fit: cover;
+      object-position: center 22%;
+      image-rendering: auto;
+      pointer-events: none;
+      z-index: 4;
+      display: none;
+      border-radius: 2px;
+      background: radial-gradient(circle at 50% 45%, #16494f 0%, #091c20 100%);
+      transition: transform 0.08s, filter 0.08s;
+    }
+    body.playing #hud-portrait {
+      display: block;
+    }
+    #hud-portrait.hurt {
+      filter: sepia(0.4) saturate(2.5) hue-rotate(-30deg);
+      transform: translateY(2px) scale(0.95);
+    }
+    #hud-portrait.shoot {
+      transform: scale(1.04);
+      filter: brightness(1.12);
+    }
+
+    /* On-screen thumb controls overlay — visible only during active gameplay */
     #touch-controls {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      z-index: 5;
+      z-index: 6;
       display: none;
+      touch-action: none;
     }
     body.playing #touch-controls {
       display: block;
     }
 
-    /* LEFT Virtual Analog Move Joystick (bottom-left, cleanly above bottom 17% HUD bar) */
-    #joy-move {
+    /* LEFT inverted-T buttons: ◀  ▶ (strafe/dodge) + ▼ below (hold to crouch) */
+    #left-pad {
       position: absolute;
-      left: 3%;
+      left: 2.8%;
       bottom: 19%;
-      width: clamp(92px, 16vw, 122px);
-      height: clamp(92px, 16vw, 122px);
-      border-radius: 50%;
-      background: rgba(8, 22, 26, 0.40);
-      border: 2px solid rgba(77, 255, 184, 0.46);
-      box-shadow: inset 0 0 14px rgba(46, 255, 224, 0.14);
-      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, clamp(42px, 7.2vw, 52px));
+      grid-template-rows: repeat(2, clamp(40px, 6.8vw, 48px));
+      gap: 6px;
+      pointer-events: none;
       touch-action: none;
+    }
+    .pad-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: 1.5px solid rgba(77, 255, 184, 0.54);
+      background: rgba(8, 22, 26, 0.44);
+      color: rgba(232, 255, 249, 0.94);
+      border-radius: 12px;
+      font-family: "Courier New", Courier, monospace;
+      font-weight: 700;
+      font-size: clamp(16px, 2.5vw, 20px);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 0 10px rgba(46, 255, 224, 0.14);
+      transition: background 0.06s, border-color 0.06s, transform 0.06s;
     }
-    #joy-move.active {
-      border-color: rgba(122, 255, 223, 0.88);
-      background: rgba(16, 48, 52, 0.50);
+    .pad-btn.active,
+    .pad-btn:active {
+      background: rgba(77, 255, 184, 0.42);
+      border-color: #9effeb;
+      color: #ffffff;
+      transform: scale(0.95);
+      box-shadow: 0 0 14px rgba(77, 255, 184, 0.55);
     }
-    .joy-ticks {
-      position: absolute;
-      inset: 6px;
-      pointer-events: none;
-      font-size: 9px;
-      color: rgba(190, 255, 245, 0.42);
-      font-weight: 700;
-    }
-    .joy-ticks .t-u { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
-    .joy-ticks .t-d { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
-    .joy-ticks .t-l { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); }
-    .joy-ticks .t-r { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
-    #joy-move-knob {
-      width: clamp(38px, 6.8vw, 50px);
-      height: clamp(38px, 6.8vw, 50px);
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, rgba(150, 255, 238, 0.72), rgba(44, 210, 192, 0.48));
-      border: 2px solid rgba(190, 255, 248, 0.82);
-      box-shadow: 0 0 12px rgba(77, 255, 184, 0.35);
-      pointer-events: none;
-      will-change: transform;
+    #btn-left   { grid-column: 1; grid-row: 1; }
+    #btn-right  { grid-column: 3; grid-row: 1; }
+    #btn-crouch { grid-column: 2; grid-row: 2; }
+    #btn-crouch .sub {
+      font-size: 7.5px;
+      letter-spacing: 0.3px;
+      margin-top: 2px;
+      opacity: 0.85;
     }
 
-    /* RIGHT cluster: CROUCH + RELOAD pills above AIM/FIRE dual-purpose joystick */
+    /* RIGHT cluster: RELOAD pill above AIM/FIRE joystick */
     #right-controls {
       position: absolute;
       right: 2.8%;
@@ -117,20 +204,16 @@
       align-items: flex-end;
       gap: 7px;
       pointer-events: none;
+      touch-action: none;
     }
-    #right-pills {
-      display: flex;
-      gap: 6px;
-      pointer-events: none;
-    }
-    .ctrl-pill {
+    #btn-reload {
       pointer-events: auto;
       appearance: none;
-      border: 1.5px solid rgba(77, 255, 184, 0.56);
+      border: 1.5px solid rgba(77, 255, 184, 0.58);
       background: rgba(8, 22, 26, 0.48);
       color: rgba(232, 255, 249, 0.94);
       border-radius: 9px;
-      padding: 0 10px;
+      padding: 0 12px;
       height: clamp(28px, 5vw, 34px);
       font-family: "Courier New", Courier, monospace;
       font-weight: 700;
@@ -139,21 +222,19 @@
       cursor: pointer;
       touch-action: none;
       box-shadow: 0 0 8px rgba(46, 255, 224, 0.14);
-      transition: background 0.08s, border-color 0.08s;
     }
-    .ctrl-pill.active,
-    .ctrl-pill:active {
+    #btn-reload.active,
+    #btn-reload:active {
       background: rgba(77, 255, 184, 0.42);
       border-color: #9effeb;
       color: #ffffff;
-      box-shadow: 0 0 12px rgba(77, 255, 184, 0.55);
     }
 
-    /* RIGHT Dual-Purpose AIM / FIRE Joystick */
+    /* RIGHT Dual-Purpose AIM / FIRE Joystick (iOS Safari hardened) */
     #joy-aim {
       position: relative;
-      width: clamp(92px, 16vw, 120px);
-      height: clamp(92px, 16vw, 120px);
+      width: clamp(92px, 16vw, 118px);
+      height: clamp(92px, 16vw, 118px);
       border-radius: 50%;
       background: rgba(12, 46, 48, 0.46);
       border: 2px solid rgba(77, 255, 184, 0.68);
@@ -173,9 +254,21 @@
       background: rgba(77, 255, 184, 0.45);
       box-shadow: 0 0 24px rgba(77, 255, 184, 0.85);
     }
+    .joy-ticks {
+      position: absolute;
+      inset: 6px;
+      pointer-events: none;
+      font-size: 9px;
+      color: rgba(190, 255, 245, 0.42);
+      font-weight: 700;
+    }
+    .joy-ticks .t-u { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
+    .joy-ticks .t-d { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+    .joy-ticks .t-l { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); }
+    .joy-ticks .t-r { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
     #joy-aim-knob {
-      width: clamp(46px, 8.2vw, 60px);
-      height: clamp(46px, 8.2vw, 60px);
+      width: clamp(46px, 8.2vw, 58px);
+      height: clamp(46px, 8.2vw, 58px);
       border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, rgba(160, 255, 242, 0.72), rgba(32, 184, 174, 0.56));
       border: 2px solid rgba(220, 255, 250, 0.90);
@@ -190,14 +283,13 @@
       justify-content: center;
       pointer-events: none;
       will-change: transform;
-      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
     }
     #joy-aim.firing #joy-aim-knob {
       background: radial-gradient(circle at 35% 35%, #ffffff, #4dffb8);
       box-shadow: 0 0 14px #4dffb8;
     }
     #joy-aim-sub {
-      font-size: 8px;
+      font-size: 7.5px;
       font-weight: 700;
       opacity: 0.85;
     }
@@ -216,33 +308,16 @@
       flex-direction: column;
       gap: 14px;
     }
-    #rotate-prompt h2 {
-      font-size: 20px;
-      color: #4dffb8;
-      letter-spacing: 1px;
-    }
-    #rotate-prompt p {
-      max-width: 320px;
-      font-size: 14px;
-      line-height: 1.45;
-      color: #b7deda;
-    }
+    #rotate-prompt h2 { font-size: 20px; color: #4dffb8; letter-spacing: 1px; }
+    #rotate-prompt p { max-width: 320px; font-size: 14px; line-height: 1.45; color: #b7deda; }
     #dismiss-rotate {
-      margin-top: 6px;
-      background: #103b3e;
-      color: #4dffb8;
-      border: 1.5px solid #4dffb8;
-      padding: 10px 18px;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 700;
-      border-radius: 6px;
-      cursor: pointer;
+      margin-top: 6px; background: #103b3e; color: #4dffb8;
+      border: 1.5px solid #4dffb8; padding: 10px 18px;
+      font-family: inherit; font-size: 13px; font-weight: 700;
+      border-radius: 6px; cursor: pointer;
     }
     @media (orientation: portrait) and (max-width: 760px) {
-      #rotate-prompt:not(.dismissed) {
-        display: flex;
-      }
+      #rotate-prompt:not(.dismissed) { display: flex; }
     }
   </style>
 </head>
@@ -250,33 +325,26 @@
   <div id="stage">
     <div id="frame">
       <canvas id="game" width="640" height="360"></canvas>
+      <!-- Smooth native-resolution Stick Bob HUD portrait -->
+      <img id="hud-portrait" src="assets/stick-bob-portrait.png?v=20270101e" alt="Stick Bob" />
       <div id="touch-controls" aria-label="Controles táctiles">
-        <!-- LEFT virtual analog joystick: move / strafe / speed -->
-        <div id="joy-move" aria-label="Joystick de movimiento">
-          <div class="joy-ticks">
-            <span class="t-u">▲</span>
-            <span class="t-d">▼</span>
-            <span class="t-l">◀</span>
-            <span class="t-r">▶</span>
-          </div>
-          <div id="joy-move-knob"></div>
+        <!-- LEFT buttons: ◀ ▶ (esquivar) + ▼ (mantener para agacharse) -->
+        <div id="left-pad" aria-label="Controles de movimiento y agacharse">
+          <button id="btn-left" class="pad-btn" type="button" aria-label="Izquierda">◀</button>
+          <button id="btn-right" class="pad-btn" type="button" aria-label="Derecha">▶</button>
+          <button id="btn-crouch" class="pad-btn" type="button" aria-label="Agacharse"><span>▼</span><span class="sub">AGACHAR</span></button>
         </div>
-        <!-- RIGHT cluster: CROUCH + RELOAD + AIM/FIRE joystick -->
+        <!-- RIGHT cluster: RELOAD + FIRE aim/shoot stick -->
         <div id="right-controls">
-          <div id="right-pills">
-            <button id="btn-crouch" class="ctrl-pill" type="button" aria-label="Agacharse">AGACHAR</button>
-            <button id="btn-reload" class="ctrl-pill" type="button" aria-label="Recargar">RELOAD</button>
-          </div>
-          <div id="joy-aim" aria-label="Joystick de mira y disparo">
+          <button id="btn-reload" type="button" aria-label="Recargar">RELOAD</button>
+          <div id="joy-aim" aria-label="Mira y disparo">
             <div class="joy-ticks">
-              <span class="t-u">+</span>
-              <span class="t-d">+</span>
-              <span class="t-l">+</span>
-              <span class="t-r">+</span>
+              <span class="t-u">+</span><span class="t-d">+</span>
+              <span class="t-l">+</span><span class="t-r">+</span>
             </div>
             <div id="joy-aim-knob">
               <span>FIRE</span>
-              <span id="joy-aim-sub">2x = DISPARA</span>
+              <span id="joy-aim-sub">MIRA / 2x</span>
             </div>
           </div>
         </div>
@@ -285,11 +353,64 @@
   </div>
   <div id="rotate-prompt">
     <h2>STICK BOB — PLANETA 101X</h2>
-    <p>Gira tu iPhone en horizontal para usar ambos joysticks (mover, mirar/doble toque para disparar y agacharte) cómodamente.</p>
+    <p>Gira tu iPhone en horizontal para usar ◀ ▼ ▶ (esquivar y agacharse) y el botón FIRE cómodamente.</p>
     <button id="dismiss-rotate" type="button">Jugar así</button>
   </div>
-  <script src="sprites.js"></script>
-  <script src="audio.js"></script>
-  <script src="game.js"></script>
+  <script src="sprites.js?v=20270101e"></script>
+  <script src="audio.js?v=20270101e"></script>
+  <div id="pwa-banner" role="region" aria-label="Instalar aplicación">
+    <span id="pwa-banner-text"></span>
+    <button id="pwa-install-btn" type="button">Instalar app</button>
+    <button id="pwa-close-btn" type="button" aria-label="Cerrar">✕</button>
+  </div>
+  <script src="game.js?v=20270101e"></script>
+  <script>
+    (function () {
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js?v=20270101e").catch(() => {});
+        });
+      }
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: fullscreen)").matches ||
+        window.navigator.standalone === true;
+      const dismissed = (() => { try { return localStorage.getItem("palu_pwa_dismissed") === "1"; } catch { return false; } })();
+      const banner = document.getElementById("pwa-banner");
+      const textEl = document.getElementById("pwa-banner-text");
+      const installBtn = document.getElementById("pwa-install-btn");
+      const closeBtn = document.getElementById("pwa-close-btn");
+      if (!banner || isStandalone || dismissed) return;
+
+      closeBtn.addEventListener("click", () => {
+        banner.classList.remove("show");
+        try { localStorage.setItem("palu_pwa_dismissed", "1"); } catch {}
+      });
+
+      let deferredPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        textEl.textContent = "Instala PALU: Planeta 101X en tu pantalla de inicio";
+        installBtn.style.display = "inline-block";
+        banner.classList.add("show");
+      });
+      installBtn.addEventListener("click", async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        banner.classList.remove("show");
+      });
+
+      // iPhone / iPad Safari: show small dismissible Spanish instruction banner
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+      if (isIOS && isSafari) {
+        textEl.textContent = "Instala el juego: toca Compartir ⬆️ y luego 'Agregar a pantalla de inicio'";
+        banner.classList.add("show");
+      }
+    })();
+  </script>
 </body>
 </html>

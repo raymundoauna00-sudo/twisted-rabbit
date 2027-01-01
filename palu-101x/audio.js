@@ -132,6 +132,38 @@ window.PaluAudio = (() => {
     tone(c, "triangle", 780, 310, t, 0.06, 0.09, 2800);
   }
 
+  // Special satisfying 16-bit enemy kill SFX (pop + crunch + rising arpeggio, varied per enemy)
+  function playKill(enemyType) {
+    const c = ensure();
+    if (!c) return;
+    const t = c.currentTime;
+    // Snappy chiptune pop
+    const popStart = enemyType === "observer" ? 920 : enemyType === "obstacle" ? 420 : 720;
+    tone(c, "square", popStart, popStart * 1.45, t, 0.045, 0.14, 3400);
+    // Rising 16-bit victory arpeggio
+    const arp = enemyType === "observer"
+      ? [587, 740, 880, 1175]
+      : enemyType === "obstacle"
+      ? [330, 440, 554, 659]
+      : [523, 659, 784, 1046];
+    arp.forEach((f, i) => {
+      tone(c, "square", f, f * 1.02, t + 0.03 + i * 0.035, 0.075, 0.10, 3200);
+      tone(c, "triangle", f * 0.5, f * 0.5, t + 0.03 + i * 0.035, 0.08, 0.08, 2200);
+    });
+    // Crisp retro crunch burst
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer(c, 0.13);
+    const flt = c.createBiquadFilter();
+    flt.type = "bandpass";
+    flt.frequency.setValueAtTime(enemyType === "obstacle" ? 900 : 1850, t);
+    flt.Q.value = 1.4;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.13, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+    src.connect(flt).connect(ng).connect(c.destination);
+    src.start(t);
+  }
+
   function playDissolve() {
     const c = ensure();
     if (!c) return;
@@ -229,6 +261,7 @@ window.PaluAudio = (() => {
     playReload,
     playStep,
     playHit,
+    playKill,
     playDissolve,
     playHurt,
     playGrab,

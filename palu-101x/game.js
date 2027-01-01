@@ -22,6 +22,35 @@
   const S = window.PaluSprites;
   const A = window.PaluAudio;
 
+  // High-resolution smooth Stick Bob character art & oak wood-grain texture
+  const stickBobFrontImg = new Image();
+  stickBobFrontImg.src = "assets/stick-bob-front.png?v=20270101e";
+  const stickBobWoodImg = new Image();
+  let stickBobWoodPattern = null;
+  stickBobWoodImg.onload = () => {
+    try { stickBobWoodPattern = ctx.createPattern(stickBobWoodImg, "repeat"); } catch {}
+  };
+  stickBobWoodImg.src = "assets/stick-bob-wood.png?v=20270101e";
+
+  function drawSmoothStickBob(dx, dy, dw, dh) {
+    if (stickBobFrontImg.complete && stickBobFrontImg.naturalWidth > 0) {
+      const ar = stickBobFrontImg.naturalWidth / stickBobFrontImg.naturalHeight;
+      let rw = dw, rh = dh;
+      if (rw / rh > ar) rw = rh * ar;
+      else rh = rw / ar;
+      const rx = dx + (dw - rw) * 0.5;
+      const ry = dy + (dh - rh) * 0.5;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(stickBobFrontImg, rx, ry, rw, rh);
+      ctx.restore();
+      ctx.imageSmoothingEnabled = false;
+    } else {
+      ctx.drawImage(S.paluFull, dx, dy, dw, dh);
+    }
+  }
+
   // Procedural 16-bit pixel-art power-up sprites (shield, speed boost, rapid fire)
   function makePixelSprite(w, h, fn) {
     const c = document.createElement("canvas");
@@ -236,13 +265,15 @@
   const CENTER_AIM_X = W * 0.5;
   const CENTER_AIM_Y = VIEW_H * 0.48;
   let fireCooldown = 0;
-  let moveTouchId = null;
-  let joyMoveX = 0; // -1..1 left/right strafe
-  let joyMoveY = 0; // -1..1 back/forward over auto-walk
   let aimStickTouchId = null;
   let aimStickX = 0; // -1..1 right stick look X
   let aimStickY = 0; // -1..1 right stick look Y
+  let aimStickMoved = false;
+  let aimStickDoubleTap = false;
   let lastFireTapTs = 0;
+  let mouseTargetX = CENTER_AIM_X;
+  let mouseTargetY = CENTER_AIM_Y;
+  let mouseTargetYaw = 0;
   let camYawPx = 0; // smooth camera horizontal look (-110..+110 px)
   let crouching = false;
   let crouchLerp = 0; // 0 = standing, 1 = crouched low under high orbs
@@ -431,12 +462,14 @@
     gunX = CENTER_AIM_X;
     gunY = CENTER_AIM_Y;
     lockedTarget = null;
-    moveTouchId = null;
-    joyMoveX = 0;
-    joyMoveY = 0;
     aimStickTouchId = null;
     aimStickX = 0;
     aimStickY = 0;
+    aimStickMoved = false;
+    aimStickDoubleTap = false;
+    mouseTargetX = CENTER_AIM_X;
+    mouseTargetY = CENTER_AIM_Y;
+    mouseTargetYaw = 0;
     camYawPx = 0;
     crouching = false;
     crouchLerp = 0;
@@ -658,7 +691,7 @@
       : ["#00f0d8", "#ff2a85", "#7afce8", "#1a1c28"];
     spawnDissolve(p.sx, cy, p.scale, cols, 24);
     glitchFlicker = 0.07;
-    A.playDissolve();
+    A.playKill(e.type);
     if (Math.random() < 0.6) showQuip();
 
     // Alternating 5 / 7 kill ammo drop
@@ -1018,26 +1051,32 @@
         }
       }
 
-      // LEFT analog joystick + keyboard WASD/arrows strafe
+      // LEFT buttons (◀ ▶) + keyboard A/D strafe (no backward movement, auto-walk only!)
       const speedMult = speedTimer > 0 ? 1.55 : 1.0;
-      const keyDirX = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
-      const moveX = Math.max(-1, Math.min(1, keyDirX + joyMoveX));
+      const moveX = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
       const targetStrafeVel = moveX * 5.4 * speedMult;
       strafeVel += (targetStrafeVel - strafeVel) * Math.min(1, dt * 14);
       playerStrafe = Math.max(-2.15, Math.min(2.15, playerStrafe + strafeVel * dt));
 
-      // RIGHT joystick: look around (camera yaw + crosshair pitch/aim)
+      // RIGHT FIRE stick: ~45% lower sensitivity, smooth look & aim!
       if (aimStickTouchId !== null) {
-        // Gentle aim-slowdown when passing over an assisted enemy
-        const slow = lockedTarget ? 0.65 : 1.0;
-        camYawPx = Math.max(-115, Math.min(115, camYawPx + aimStickX * 190 * slow * dt));
-        aimX = Math.max(24, Math.min(W - 24, CENTER_AIM_X + aimStickX * 115));
-        aimY = Math.max(24, Math.min(VIEW_H - 14, CENTER_AIM_Y + aimStickY * 95));
+        const slow = lockedTarget ? 0.68 : 1.0;
+        const smooth = Math.min(1, dt * 10);
+        camYawPx = Math.max(-96, Math.min(96, camYawPx + aimStickX * 98 * slow * dt));
+        const desiredAimX = Math.max(24, Math.min(W - 24, CENTER_AIM_X + aimStickX * 68));
+        const desiredAimY = Math.max(24, Math.min(VIEW_H - 14, CENTER_AIM_Y + aimStickY * 58));
+        aimX += (desiredAimX - aimX) * smooth;
+        aimY += (desiredAimY - aimY) * smooth;
       } else if (isTouchDevice) {
-        // Smoothly ease camera yaw & crosshair back toward center when right thumb lifts
-        camYawPx += (0 - camYawPx) * Math.min(1, dt * 4.5);
-        aimX += (CENTER_AIM_X - aimX) * Math.min(1, dt * 6.5);
-        aimY += (CENTER_AIM_Y - aimY) * Math.min(1, dt * 6.5);
+        camYawPx += (0 - camYawPx) * Math.min(1, dt * 4.2);
+        aimX += (CENTER_AIM_X - aimX) * Math.min(1, dt * 6.0);
+        aimY += (CENTER_AIM_Y - aimY) * Math.min(1, dt * 6.0);
+      } else {
+        // Smoothed, lowered desktop mouse sensitivity
+        const ms = Math.min(1, dt * 11);
+        camYawPx += (mouseTargetYaw - camYawPx) * ms;
+        aimX += (mouseTargetX - aimX) * ms;
+        aimY += (mouseTargetY - aimY) * ms;
       }
 
       // Partial auto-lock (gentle magnetism when crosshair is near an enemy — player stays in control!)
@@ -1068,17 +1107,10 @@
 
     if (Math.random() < dt * 0.18) glitchFlicker = 0.06;
 
+    // Forward progression is strictly smooth auto-walk (no backward walking!)
     const baseWalk = state === "playing" ? SECTORS[sectorIdx].speed : 2.8;
-    let walkSpeed = baseWalk;
-    if (state === "playing") {
-      const speedMult = speedTimer > 0 ? 1.35 : 1.0;
-      const keyDirY = (ctrl.up ? 1 : 0) - (ctrl.down ? 1 : 0);
-      const moveY = Math.max(-1, Math.min(1, keyDirY + joyMoveY));
-      if (moveY > 0.12) walkSpeed = baseWalk * (1 + moveY * 0.72) * speedMult;
-      else if (moveY < -0.12) walkSpeed = baseWalk * (1 + moveY * 1.72); // slows down, stops, then steps back
-      else walkSpeed = baseWalk * (speedTimer > 0 ? 1.2 : 1.0);
-    }
-    camZ = Math.max(0, camZ + walkSpeed * dt);
+    const walkSpeed = state === "playing" ? baseWalk * (speedTimer > 0 ? 1.22 : 1.0) : baseWalk;
+    camZ += walkSpeed * dt;
 
     if (state === "playing") {
       const absWalk = Math.abs(walkSpeed);
@@ -1711,7 +1743,7 @@
     ctx.lineWidth = 14;
     ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(hx, hy); ctx.stroke();
 
-    ctx.strokeStyle = "#9c713f";
+    ctx.strokeStyle = stickBobWoodPattern || "#9c713f";
     ctx.lineWidth = 10;
     ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(hx, hy); ctx.stroke();
 
@@ -1921,8 +1953,15 @@
     ctx.lineWidth = 2;
     ctx.strokeRect(faceBoxX - 2, faceBoxY, 56, 50);
     ctx.lineWidth = 1;
-    const faceSpr = S.paluFace[faceMood] || S.paluFace.normal;
-    ctx.drawImage(faceSpr, faceBoxX + 2, faceBoxY + 2, 48, 46);
+    // Sync smooth native-res HTML #hud-portrait overlay with mood (canvas fallback if image not ready)
+    const hudPortraitEl = document.getElementById("hud-portrait");
+    if (hudPortraitEl) {
+      hudPortraitEl.classList.toggle("hurt", faceMood === "hurt" || faceMood === "low");
+      hudPortraitEl.classList.toggle("shoot", faceMood === "shoot");
+    } else {
+      const faceSpr = S.paluFace[faceMood] || S.paluFace.normal;
+      ctx.drawImage(faceSpr, faceBoxX + 2, faceBoxY + 2, 48, 46);
+    }
 
     // RIGHT-MID: AMMO "19 | 2x" + crisp 19-round bar
     const ammoX = 362;
@@ -1967,7 +2006,7 @@
       ctx.fillStyle = "#48fff0";
       ctx.fillRect(cx + 74, cy - 4, 28, 7);
     } else if (kind === "carved") {
-      ctx.drawImage(S.paluFull, cx - 42, cy - 46, 68, 92);
+      drawSmoothStickBob(cx - 42, cy - 46, 68, 92);
       ctx.fillStyle = "#b48750";
       ctx.font = "bold 24px monospace";
       ctx.textAlign = "left";
@@ -2005,7 +2044,7 @@
       ctx.font = "bold 13px monospace";
       ctx.textAlign = "center";
       ctx.fillText("101", cx + 30, cy + 5);
-      ctx.drawImage(S.paluFull, cx - 74, cy - 44, 64, 86);
+      drawSmoothStickBob(cx - 74, cy - 44, 64, 86);
     } else {
       ctx.fillStyle = "#18949e";
       ctx.fillRect(x + 1, y + 1, w - 2, h * 0.45);
@@ -2015,7 +2054,7 @@
       ctx.fillRect(x + w * 0.5, y + h * 0.45, w * 0.5 - 1, h * 0.55 - 1);
       ctx.drawImage(S.trees[0], x + 22, y + 12, 48, 76);
       ctx.drawImage(S.cactus[0], x + w - 68, y + 24, 38, 66);
-      ctx.drawImage(S.paluFull, cx - 28, y + 20, 56, 74);
+      drawSmoothStickBob(cx - 28, y + 20, 56, 74);
     }
   }
 
@@ -2162,7 +2201,7 @@
       ctx.strokeRect(55, 29, W - 110, H - 58);
       ctx.lineWidth = 1;
 
-      ctx.drawImage(S.paluFull, 78, 66, 114, 152);
+      drawSmoothStickBob(78, 66, 114, 152);
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#083033";
@@ -2178,9 +2217,9 @@
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "12px monospace";
       ctx.fillText("Capítulo 1: Parte de la historia de LEO", 218, 148);
-      ctx.fillText("Joystick izq (WASD): mover y esquivar", 218, 168);
-      ctx.fillText("Joystick der FIRE: mirar · 2x toque dispara", 218, 188);
-      ctx.fillText("AGACHAR [C]: esquiva orbes · RELOAD [R] 3 s", 218, 208);
+      ctx.fillText("◀ ▶ (A/D): esquivar · ▼ (S/C): agacharse", 218, 168);
+      ctx.fillText("FIRE: toca dispara · arrastra mira · 2x ráfaga", 218, 188);
+      ctx.fillText("Recarga (3 s): RELOAD [R] · Power-ups en ruta", 218, 208);
 
       const pulse = Math.floor(time * 3) % 2 === 0;
       ctx.fillStyle = pulse ? "#18a89e" : "#127a75";
@@ -2270,7 +2309,7 @@
     drawOverlays();
   }
 
-  // --- INPUT HANDLING (Brawl Stars / CoD Mobile Twin-Stick + Crouch + Desktop WASD/Mouse) ---
+  // --- INPUT HANDLING (iOS Safari Multi-Touch Hardened: ◀ ▼ ▶ + FIRE Stick + Desktop) ---
   function clientToCanvas(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     return {
@@ -2299,14 +2338,14 @@
     document.getElementById("btn-crouch")?.classList.toggle("active", crouching);
   }
 
-  // Desktop mouse: move looks/aims (camera yaw + crosshair), left-click fires, right-click reloads
+  // Desktop mouse: lowered smooth look/aim sensitivity, left-click fires, right-click reloads
   canvas.addEventListener("mousemove", (e) => {
     if (isTouchDevice) return;
     const pt = clientToCanvas(e.clientX, e.clientY);
-    aimX = pt.x;
-    aimY = Math.min(VIEW_H - 6, pt.y);
+    mouseTargetX = CENTER_AIM_X + (pt.x - CENTER_AIM_X) * 0.78;
+    mouseTargetY = Math.max(20, Math.min(VIEW_H - 6, CENTER_AIM_Y + (pt.y - CENTER_AIM_Y) * 0.78));
     const normX = (pt.x - CENTER_AIM_X) / (W * 0.5);
-    camYawPx = Math.max(-110, Math.min(110, normX * 95));
+    mouseTargetYaw = Math.max(-56, Math.min(56, normX * 56));
   });
 
   canvas.addEventListener("mousedown", (e) => {
@@ -2325,8 +2364,6 @@
       return;
     }
     if (tryTapPickupAt(pt.x, pt.y)) return;
-    aimX = pt.x;
-    aimY = Math.min(VIEW_H - 6, pt.y);
     ctrl.fire = true;
     if (fireCooldown <= 0) {
       fireCooldown = rapidTimer > 0 ? 0.105 : 0.21;
@@ -2340,7 +2377,7 @@
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  // Touch on canvas: only advances title/intro/end, mute/HUD reload, or taps pickups (NO aiming on canvas!)
+  // Touch on canvas: advances title/intro/end, mute/HUD reload, or taps pickups (NO aiming on canvas!)
   canvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
     isTouchDevice = true;
@@ -2364,80 +2401,71 @@
 
   canvas.addEventListener("touchmove", (e) => { e.preventDefault(); }, { passive: false });
 
-  // 1. LEFT Virtual Analog Joystick (#joy-move): strafe left/right + forward/back over auto-walk
-  const joyMoveEl = document.getElementById("joy-move");
-  const joyMoveKnob = document.getElementById("joy-move-knob");
-  function updateMoveStick(clientX, clientY) {
-    if (!joyMoveEl || !joyMoveKnob) return;
-    const rect = joyMoveEl.getBoundingClientRect();
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.5;
-    const maxR = rect.width * 0.36;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR && dist > 0) {
-      dx = (dx / dist) * maxR;
-      dy = (dy / dist) * maxR;
-    }
-    joyMoveX = dx / maxR;
-    joyMoveY = -dy / maxR; // pushing up = +1 forward, pulling down = -1 brake/back
-    joyMoveKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
-  }
-  function resetMoveStick() {
-    moveTouchId = null;
-    joyMoveX = 0;
-    joyMoveY = 0;
-    joyMoveEl?.classList.remove("active");
-    if (joyMoveKnob) joyMoveKnob.style.transform = "translate(0px, 0px)";
-  }
-  if (joyMoveEl) {
-    joyMoveEl.addEventListener("touchstart", (e) => {
+  // 1. LEFT multi-touch buttons: ◀ (left), ▶ (right), ▼ (hold to crouch) — tracked per touch identifier!
+  function bindMultiTouchButton(id, onStateChange) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const activeTouchIds = new Set();
+    let mouseDown = false;
+    const sync = () => {
+      const on = activeTouchIds.size > 0 || mouseDown;
+      el.classList.toggle("active", on);
+      onStateChange(on);
+    };
+    el.addEventListener("touchstart", (e) => {
       e.preventDefault();
       e.stopPropagation();
       isTouchDevice = true;
       A.ensure();
-      const t = e.changedTouches[0];
-      if (!t) return;
-      moveTouchId = t.identifier;
-      joyMoveEl.classList.add("active");
-      updateMoveStick(t.clientX, t.clientY);
+      for (const t of e.changedTouches) activeTouchIds.add(t.identifier);
+      sync();
     }, { passive: false });
-
-    window.addEventListener("touchmove", (e) => {
-      if (moveTouchId === null) return;
+    const onTouchRelease = (e) => {
+      let changed = false;
       for (const t of e.changedTouches) {
-        if (t.identifier === moveTouchId) {
-          e.preventDefault();
-          updateMoveStick(t.clientX, t.clientY);
-        }
+        if (activeTouchIds.delete(t.identifier)) changed = true;
       }
-    }, { passive: false });
-
-    const onMoveEnd = (e) => {
-      if (moveTouchId === null) return;
-      for (const t of e.changedTouches) {
-        if (t.identifier === moveTouchId) {
-          e.preventDefault();
-          resetMoveStick();
-        }
+      if (changed) {
+        e.preventDefault();
+        sync();
       }
     };
-    window.addEventListener("touchend", onMoveEnd, { passive: false });
-    window.addEventListener("touchcancel", onMoveEnd, { passive: false });
+    el.addEventListener("touchend", onTouchRelease, { passive: false });
+    el.addEventListener("touchcancel", onTouchRelease, { passive: false });
+    document.addEventListener("touchend", onTouchRelease, { passive: false });
+    document.addEventListener("touchcancel", onTouchRelease, { passive: false });
+    el.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      A.ensure();
+      mouseDown = true;
+      sync();
+    });
+    const onMouseUp = () => { if (mouseDown) { mouseDown = false; sync(); } };
+    el.addEventListener("mouseup", onMouseUp);
+    el.addEventListener("mouseleave", onMouseUp);
+    window.addEventListener("mouseup", onMouseUp);
   }
 
-  // 2. RIGHT Dual-Purpose AIM / FIRE Joystick (#joy-aim)
-  // Single touch & drag = look/aim ONLY (no firing)
-  // Double-tap & hold (within 340ms) = FIRE continuously while still dragging to aim!
+  bindMultiTouchButton("btn-left",   (on) => { ctrl.left = on; });
+  bindMultiTouchButton("btn-right",  (on) => { ctrl.right = on; });
+  bindMultiTouchButton("btn-crouch", (on) => { setCrouch(on); });
+
+  // 2. RIGHT FIRE / AIM Stick (#joy-aim) — iOS Safari multi-touch hardened + friendly fallback!
+  // - Plain tap on FIRE = fires a single shot
+  // - Hold FIRE (without dragging > 10px) = fires continuously with soft aim assist
+  // - Single touch + drag (> 10px) = looks/aims smoothly (no firing)
+  // - Double-tap + hold (within 360ms) = fires continuously even while dragging to aim!
   const joyAimEl = document.getElementById("joy-aim");
   const joyAimKnob = document.getElementById("joy-aim-knob");
+  let aimStartX = 0, aimStartY = 0;
+
   function updateAimStick(clientX, clientY) {
     if (!joyAimEl || !joyAimKnob) return;
     const rect = joyAimEl.getBoundingClientRect();
     const cx = rect.left + rect.width * 0.5;
     const cy = rect.top + rect.height * 0.5;
-    const maxR = rect.width * 0.36;
+    const maxR = Math.max(24, rect.width * 0.36);
     let dx = clientX - cx;
     let dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
@@ -2448,15 +2476,29 @@
     aimStickX = dx / maxR;
     aimStickY = dy / maxR;
     joyAimKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+
+    // Detect if thumb dragged past 10px from touchstart
+    if (!aimStickMoved && Math.hypot(clientX - aimStartX, clientY - aimStartY) > 10) {
+      aimStickMoved = true;
+      // Single-touch drag switches to aim-only; double-tap hold stays firing!
+      if (!aimStickDoubleTap) {
+        ctrl.fire = false;
+        joyAimEl.classList.remove("firing");
+      }
+    }
   }
+
   function resetAimStick() {
     aimStickTouchId = null;
     aimStickX = 0;
     aimStickY = 0;
+    aimStickMoved = false;
+    aimStickDoubleTap = false;
     ctrl.fire = false;
     joyAimEl?.classList.remove("aiming", "firing");
     if (joyAimKnob) joyAimKnob.style.transform = "translate(0px, 0px)";
   }
+
   if (joyAimEl) {
     joyAimEl.addEventListener("touchstart", (e) => {
       e.preventDefault();
@@ -2466,60 +2508,53 @@
       const t = e.changedTouches[0];
       if (!t) return;
       const now = performance.now();
-      const isDoubleTap = (now - lastFireTapTs) <= 340;
+      aimStickDoubleTap = (now - lastFireTapTs) <= 360;
       lastFireTapTs = now;
       aimStickTouchId = t.identifier;
-      joyAimEl.classList.add("aiming");
-      updateAimStick(t.clientX, t.clientY);
-      if (isDoubleTap) {
-        ctrl.fire = true;
-        joyAimEl.classList.add("firing");
-        if (state === "playing" && fireCooldown <= 0) {
-          fireCooldown = rapidTimer > 0 ? 0.105 : 0.21;
-          shootAt(aimX, aimY);
-        }
-      } else {
-        ctrl.fire = false;
-        joyAimEl.classList.remove("firing");
+      aimStartX = t.clientX;
+      aimStartY = t.clientY;
+      aimStickMoved = false;
+      joyAimEl.classList.add("aiming", "firing");
+      // Fallback: holding FIRE without drag fires immediately & continuously; dragging on single-touch switches to aim-only
+      ctrl.fire = true;
+      if (state === "playing" && fireCooldown <= 0) {
+        fireCooldown = rapidTimer > 0 ? 0.105 : 0.21;
+        shootAt(aimX, aimY);
       }
+      updateAimStick(t.clientX, t.clientY);
     }, { passive: false });
 
-    window.addEventListener("touchmove", (e) => {
-      if (aimStickTouchId === null) return;
-      for (const t of e.changedTouches) {
-        if (t.identifier === aimStickTouchId) {
-          e.preventDefault();
-          updateAimStick(t.clientX, t.clientY);
-        }
+    const findTrackedTouch = (touchList) => {
+      if (aimStickTouchId === null) return null;
+      for (let i = 0; i < touchList.length; i++) {
+        if (touchList[i].identifier === aimStickTouchId) return touchList[i];
       }
-    }, { passive: false });
+      return null;
+    };
+
+    const onAimMove = (e) => {
+      const t = findTrackedTouch(e.touches) || findTrackedTouch(e.changedTouches);
+      if (!t) return;
+      e.preventDefault();
+      updateAimStick(t.clientX, t.clientY);
+    };
 
     const onAimEnd = (e) => {
-      if (aimStickTouchId === null) return;
-      for (const t of e.changedTouches) {
-        if (t.identifier === aimStickTouchId) {
-          e.preventDefault();
-          resetAimStick();
-        }
-      }
-    };
-    window.addEventListener("touchend", onAimEnd, { passive: false });
-    window.addEventListener("touchcancel", onAimEnd, { passive: false });
-  }
-
-  // 3. CROUCH toggle button (#btn-crouch) & RELOAD button (#btn-reload)
-  const crouchBtn = document.getElementById("btn-crouch");
-  if (crouchBtn) {
-    const toggleCrouch = (e) => {
+      const t = findTrackedTouch(e.changedTouches);
+      if (!t) return;
       e.preventDefault();
-      e.stopPropagation();
-      A.ensure();
-      setCrouch(!crouching);
+      resetAimStick();
     };
-    crouchBtn.addEventListener("touchstart", toggleCrouch, { passive: false });
-    crouchBtn.addEventListener("mousedown", toggleCrouch);
+
+    joyAimEl.addEventListener("touchmove", onAimMove, { passive: false });
+    joyAimEl.addEventListener("touchend", onAimEnd, { passive: false });
+    joyAimEl.addEventListener("touchcancel", onAimEnd, { passive: false });
+    document.addEventListener("touchmove", onAimMove, { passive: false });
+    document.addEventListener("touchend", onAimEnd, { passive: false });
+    document.addEventListener("touchcancel", onAimEnd, { passive: false });
   }
 
+  // 3. RELOAD button (#btn-reload)
   const reloadBtn = document.getElementById("btn-reload");
   if (reloadBtn) {
     const doReload = (e) => {
@@ -2534,23 +2569,17 @@
     reloadBtn.addEventListener("mousedown", doReload);
   }
 
-  // Desktop keyboard controls (WASD/Arrows move, C/Ctrl crouch, Space fire, R reload)
+  // Desktop keyboard controls: A/D or ◀/▶ strafe, S/▼/C/Ctrl hold crouch, Space fire, R reload (no W/▲ speed boost, no backward!)
   window.addEventListener("keydown", (e) => {
     const k = e.key;
     if (k === "r" || k === "R") {
       startReload();
-    } else if (k === "c" || k === "C") {
-      if (!e.repeat) setCrouch(!crouching);
-    } else if (k === "Control") {
-      setCrouch(true);
     } else if (k === "ArrowLeft" || k === "a" || k === "A") {
       ctrl.left = true;
     } else if (k === "ArrowRight" || k === "d" || k === "D") {
       ctrl.right = true;
-    } else if (k === "ArrowUp" || k === "w" || k === "W") {
-      ctrl.up = true;
-    } else if (k === "ArrowDown" || k === "s" || k === "S") {
-      ctrl.down = true;
+    } else if (k === "ArrowDown" || k === "s" || k === "S" || k === "c" || k === "C" || k === "Control") {
+      setCrouch(true);
     } else if (k === " " || k === "Enter") {
       e.preventDefault();
       if (state !== "playing") {
@@ -2575,9 +2604,7 @@
     const k = e.key;
     if (k === "ArrowLeft" || k === "a" || k === "A") ctrl.left = false;
     else if (k === "ArrowRight" || k === "d" || k === "D") ctrl.right = false;
-    else if (k === "ArrowUp" || k === "w" || k === "W") ctrl.up = false;
-    else if (k === "ArrowDown" || k === "s" || k === "S") ctrl.down = false;
-    else if (k === "Control") setCrouch(false);
+    else if (k === "ArrowDown" || k === "s" || k === "S" || k === "c" || k === "C" || k === "Control") setCrouch(false);
     else if (k === " ") ctrl.fire = false;
   });
 
@@ -2593,60 +2620,11 @@
   window.__paluDebug = {
     getState: () => ({
       state, hp, ammo, reserve, reloading, reloadTimer, crouching, crouchLerp,
-      shieldTimer, speedTimer, rapidTimer, score, camZ, camYawPx, playerStrafe,
-      locked: Boolean(lockedTarget), shipActive: shipEvent.active
+      ctrlLeft: ctrl.left, ctrlRight: ctrl.right, ctrlFire: ctrl.fire,
+      aimStickX, aimStickY, aimStickDoubleTap, camYawPx, playerStrafe, camZ, score
     }),
-    testCrouchDodgeOrb: () => {
-      startGame();
-      setCrouch(true);
-      crouchLerp = 1;
-      hp = 6;
-      orbs = [{ x: pathCenter(camZ), y: 0.92, z: camZ + 2.0, targetX: pathCenter(camZ), targetY: 0.92, high: true, speed: 6.0, anim: 0 }];
-      update(0.05);
-      return { hpAfter: hp, scoreAfter: score, quipText };
-    },
-    testPowerupWalkIn: () => {
-      startGame();
-      enemies = [{ type: "shield", x: pathCenter(camZ + 2.0), y: 0.78, z: camZ + 2.0, hp: 1, maxHp: 1, hitFlash: 0, bob: 0 }];
-      update(0.05);
-      return { shieldTimer, score, quipText };
-    },
-    showcaseJoysticks: () => {
-      startGame();
-      biomeOverride = 0.0;
-      initScenery();
-      hp = 6;
-      ammo = 16;
-      reserve = 2;
-      dialogTimer = 0;
-      bannerTimer = 0;
-      playerStrafe = -0.6;
-      camYawPx = 18;
-      enemies = [
-        { type: "glitch", x: pathCenter(camZ + 11.5) + 0.55, y: 0, z: camZ + 11.5, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.3 },
-        { type: "observer", x: pathCenter(camZ + 18) - 1.2, y: 1.9, z: camZ + 18, hoverZ: 18, baseX: -1.2, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.1, charging: false, anim: 0 }
-      ];
-      ctrl.fire = true;
-      lockedTarget = findAimAssistTarget(140);
-      if (lockedTarget) {
-        aimX = lockedTarget.tx;
-        aimY = lockedTarget.ty;
-        gunX = aimX; gunY = aimY;
-      }
-      fireAnim = 0.12;
-      recoil = 0.35;
-      const anchor = getWeaponAnchor();
-      beams = [{ x1: anchor.baseX + 20, y1: anchor.baseY + 36, x2: aimX, y2: aimY, life: 0.11 }];
-      spawnDissolve(aimX, aimY, 16, ["#4dffb8", "#2ce6d2", "#ffffff"], 12);
-      joyMoveEl?.classList.add("active");
-      if (joyMoveKnob) joyMoveKnob.style.transform = "translate(-16px, -10px)";
-      joyAimEl?.classList.add("aiming", "firing");
-      if (joyAimKnob) joyAimKnob.style.transform = "translate(12px, -6px)";
-      quipText = "Joystick izq: mover · FIRE: mirar / 2x toque dispara";
-      quipTimer = 3.0;
-      render();
-    },
-    showcaseCrouch: () => {
+    startPlaying: () => { startGame(); render(); },
+    showcaseBotones: () => {
       startGame();
       biomeOverride = 0.0;
       initScenery();
@@ -2657,45 +2635,17 @@
       bannerTimer = 0;
       setCrouch(true);
       crouchLerp = 1.0;
-      camYawPx = 0;
-      // Glowing purple head-height orb passing right overhead while Stick Bob crouches low!
-      const orbZ = camZ + 4.0;
+      camYawPx = 12;
+      const orbZ = camZ + 4.3;
       orbs = [
-        { x: pathCenter(orbZ) + 0.05, y: 1.02, z: orbZ, targetX: pathCenter(camZ), targetY: 0.96, high: true, speed: 3.6, anim: 0.4 }
+        { x: pathCenter(orbZ) + 0.08, y: 1.0, z: orbZ, targetX: pathCenter(camZ), targetY: 0.96, high: true, speed: 3.6, anim: 0.3 }
       ];
       enemies = [
-        { type: "observer", x: pathCenter(camZ + 15) + 0.15, y: 1.9, z: camZ + 15, hoverZ: 15, baseX: 0.15, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.4, charging: false, anim: 0 }
+        { type: "observer", x: pathCenter(camZ + 14.5) + 0.25, y: 1.9, z: camZ + 14.5, hoverZ: 14.5, baseX: 0.25, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.4, charging: false, anim: 0 },
+        { type: "glitch", x: pathCenter(camZ + 11.5) - 0.9, y: 0, z: camZ + 11.5, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.2 }
       ];
-      aimX = CENTER_AIM_X; aimY = CENTER_AIM_Y; gunX = aimX; gunY = aimY;
-      joyMoveEl?.classList.remove("active");
-      if (joyMoveKnob) joyMoveKnob.style.transform = "translate(0px, 0px)";
-      joyAimEl?.classList.remove("aiming", "firing");
-      if (joyAimKnob) joyAimKnob.style.transform = "translate(0px, 0px)";
-      quipText = "¡Agachado! Orbe esquivado por arriba";
-      quipTimer = 3.0;
-      render();
-    },
-    showcasePowerup: () => {
-      startGame();
-      biomeOverride = 0.25;
-      initScenery();
-      hp = 5;
-      ammo = 18;
-      reserve = 2;
-      dialogTimer = 0;
-      bannerTimer = 0;
-      setCrouch(false);
-      crouchLerp = 0;
-      shieldTimer = 6.8;
-      speedTimer = 5.4;
-      enemies = [
-        { type: "shield", x: pathCenter(camZ + 9.5) - 0.85, y: 0.78, z: camZ + 9.5, hp: 1, maxHp: 1, hitFlash: 0, bob: 0.2 },
-        { type: "speed", x: pathCenter(camZ + 12.5) + 0.95, y: 0.78, z: camZ + 12.5, hp: 1, maxHp: 1, hitFlash: 0, bob: 1.4 },
-        { type: "rapid", x: pathCenter(camZ + 16.0) - 0.2, y: 0.78, z: camZ + 16.0, hp: 1, maxHp: 1, hitFlash: 0, bob: 2.3 },
-        { type: "heart", x: pathCenter(camZ + 13.5) - 1.35, y: 0.78, z: camZ + 13.5, hp: 1, maxHp: 1, hitFlash: 0, bob: 0.7 }
-      ];
-      aimX = CENTER_AIM_X; aimY = CENTER_AIM_Y; gunX = aimX; gunY = aimY;
-      quipText = "¡Escudo turquesa activo (8 s)!";
+      aimX = CENTER_AIM_X + 10; aimY = CENTER_AIM_Y; gunX = aimX; gunY = aimY;
+      quipText = "◀ ▶ esquivar · ▼ agacharse · FIRE mirar / 2x ráfaga";
       quipTimer = 3.0;
       render();
     }

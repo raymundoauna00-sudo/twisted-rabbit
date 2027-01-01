@@ -1,0 +1,29 @@
+{
+  "name": "PALU: Planeta 101X",
+  "short_name": "PALU 101X",
+  "description": "Shooter arcade 16-bit de Stick Bob (Agente B) en el Planeta 101X.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "theme_color": "#0b5260",
+  "background_color": "#040d10",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
