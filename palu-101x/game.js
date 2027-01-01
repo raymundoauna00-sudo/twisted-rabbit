@@ -907,22 +907,18 @@
       strafeVel += (targetStrafeVel - strafeVel) * Math.min(1, dt * 14);
       playerStrafe = Math.max(-2.15, Math.min(2.15, playerStrafe + strafeVel * dt));
 
-      // Auto-lock when FIRE is held (unless manually dragging thumb from FIRE button)
-      if (ctrl.fire && !fireDragActive) {
-        lockedTarget = findLockTarget();
-        if (lockedTarget) {
-          const snap = Math.min(1, dt * 24);
-          aimX += (lockedTarget.tx - aimX) * snap;
-          aimY += (lockedTarget.ty - aimY) * snap;
-        } else {
-          const recenter = Math.min(1, dt * 12);
-          aimX += (CENTER_AIM_X - aimX) * recenter;
-          aimY += (CENTER_AIM_Y - aimY) * recenter;
-        }
-      } else if (ctrl.fire && fireDragActive) {
-        lockedTarget = null;
-        aimX = Math.max(16, Math.min(W - 16, CENTER_AIM_X + fireDragOffsetX));
-        aimY = Math.max(16, Math.min(VIEW_H - 8, CENTER_AIM_Y + fireDragOffsetY));
+      // Auto-lock when FIRE is held; small thumb drag on/around FIRE smoothly nudges aim!
+      if (ctrl.fire) {
+        const dragMag = Math.hypot(fireDragOffsetX, fireDragOffsetY);
+        const manualOverride = fireDragActive && dragMag > 38;
+        lockedTarget = manualOverride ? null : findLockTarget();
+        const baseX = lockedTarget ? lockedTarget.tx : CENTER_AIM_X;
+        const baseY = lockedTarget ? lockedTarget.ty : CENTER_AIM_Y;
+        const targetX = Math.max(16, Math.min(W - 16, baseX + (fireDragActive ? fireDragOffsetX : 0)));
+        const targetY = Math.max(16, Math.min(VIEW_H - 8, baseY + (fireDragActive ? fireDragOffsetY : 0)));
+        const snap = Math.min(1, dt * 24);
+        aimX += (targetX - aimX) * snap;
+        aimY += (targetY - aimY) * snap;
       } else {
         lockedTarget = null;
         const recenter = Math.min(1, dt * 12);
@@ -2284,12 +2280,12 @@
           e.preventDefault();
           const dx = t.clientX - fireStartX;
           const dy = t.clientY - fireStartY;
-          if (!fireDragActive && Math.hypot(dx, dy) > 8) {
+          if (!fireDragActive && Math.hypot(dx, dy) > 4) {
             fireDragActive = true;
           }
           if (fireDragActive) {
-            fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 2.1));
-            fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.9));
+            fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 1.45));
+            fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.35));
           }
         }
       }
@@ -2328,10 +2324,10 @@
       if (!fireMouseDrag) return;
       const dx = e.clientX - fireStartX;
       const dy = e.clientY - fireStartY;
-      if (!fireDragActive && Math.hypot(dx, dy) > 8) fireDragActive = true;
+      if (!fireDragActive && Math.hypot(dx, dy) > 4) fireDragActive = true;
       if (fireDragActive) {
-        fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 2.1));
-        fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.9));
+        fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 1.45));
+        fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.35));
       }
     });
   }
