@@ -348,8 +348,8 @@
       const p = 1 - reloadTimer / RELOAD_TIME;
       reloadDip = Math.sin(p * Math.PI) * 52;
     }
-    const baseX = W * 0.5 + 34 + normX * 44 + bobX;
-    const baseY = VIEW_H - 74 + normY * 12 + bobY + recoil * 9 + reloadDip;
+    const baseX = W * 0.5 + 14 + normX * 42 + bobX;
+    const baseY = VIEW_H - 86 + normY * 12 + bobY + recoil * 9 + reloadDip;
     return { baseX, baseY, normX };
   }
 
@@ -407,8 +407,8 @@
     A.playShoot();
 
     const anchor = getWeaponAnchor();
-    const muzzleX = anchor.baseX + 20;
-    const muzzleY = anchor.baseY + 17;
+    const muzzleX = anchor.baseX + 12;
+    const muzzleY = anchor.baseY + 22;
     beams.push({ x1: muzzleX, y1: muzzleY, x2: tx, y2: ty, life: 0.12 });
     spawnDissolve(tx, ty + 4, 8, ["#4dffb8", "#2ce6d2", "#e8fff7"], 6);
 
@@ -923,11 +923,11 @@
     const { baseX, baseY, normX } = getWeaponAnchor();
 
     ctx.save();
-    const pivotX = baseX + 52;
-    const pivotY = baseY + 64;
+    const pivotX = baseX + 74;
+    const pivotY = baseY + 72;
     ctx.translate(pivotX, pivotY);
-    ctx.rotate(normX * 0.22 - recoil * 0.09);
-    ctx.drawImage(spr, -52, -64);
+    ctx.rotate(normX * 0.20 - recoil * 0.09);
+    ctx.drawImage(spr, -74, -72);
     ctx.restore();
   }
 

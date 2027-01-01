@@ -309,12 +309,13 @@ window.PaluSprites = (() => {
     return c;
   }
 
-  // 8. Palu Doom HUD Face
+  // 8. Palu Doom HUD Face (with Agent 014 turquoise lapel badge!)
   function createPaluFace(mood) {
     const { c, ctx } = makeCanvas(28, 28);
     ctx.fillStyle = "#161d22";
     ctx.fillRect(0, 0, 28, 28);
 
+    // Tuxedo shoulders + white shirt + black bow tie
     ctx.fillStyle = "#1b1d22";
     ctx.fillRect(4, 21, 20, 7);
     ctx.fillStyle = "#2b2f38";
@@ -327,14 +328,20 @@ window.PaluSprites = (() => {
     ctx.fillRect(15, 22, 3, 3);
     ctx.fillRect(13, 23, 2, 1);
     ctx.fillRect(13, 26, 2, 1);
+    // Tiny turquoise AGENT 014 badge on right lapel
+    ctx.fillStyle = "#22d3c5";
+    ctx.fillRect(18, 24, 4, 3);
+    ctx.fillStyle = "#e0fffb";
+    ctx.fillRect(19, 25, 2, 1);
 
+    // Textured oak wooden plank head
     for (let y = 3; y <= 21; y++) {
       for (let x = 7; x <= 20; x++) {
         let col = "#9c713f";
         if (x === 7 || x === 20 || y === 3) col = "#5c3d1e";
         else if (x === 8 || x === 19) col = "#7d562d";
-        else if (x === 10 || x === 15) col = "#875f32";
-        else if (y === 4 || x === 12) col = "#b48750";
+        else if (x === 10 || x === 15 || (x === 13 && y % 3 === 0)) col = "#825a2e";
+        else if (y === 4 || x === 12 || x === 17) col = "#b48750";
         ctx.fillStyle = col;
         ctx.fillRect(x, y, 1, 1);
       }
@@ -392,9 +399,9 @@ window.PaluSprites = (() => {
     return c;
   }
 
-  // 9. Palu Full-Body Pixel Sprite for Title Screen
+  // 9. Palu Full-Body Pixel Sprite for Title Screen (Agent 014 + silver egg raygun!)
   function createPaluFull() {
-    const { c, ctx } = makeCanvas(32, 48);
+    const { c, ctx } = makeCanvas(36, 48);
     for (let y = 4; y < 22; y++) {
       for (let x = 10; x < 22; x++) {
         let col = "#9c713f";
@@ -427,17 +434,27 @@ window.PaluSprites = (() => {
     ctx.fillRect(15, 24, 2, 1);
     ctx.fillRect(15, 27, 2, 1);
     ctx.fillRect(15, 30, 2, 1);
+    // Turquoise AGENT 014 badge
+    ctx.fillStyle = "#22d3c5";
+    ctx.fillRect(19, 26, 4, 4);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(20, 27, 2, 2);
 
-    // Thin stick arms (matching reference image!)
+    // Thin stick arms
     ctx.fillStyle = "#7d562d";
     ctx.fillRect(7, 24, 2, 8);
     ctx.fillRect(5, 30, 3, 3);
-    ctx.fillRect(23, 24, 3, 2);
-    ctx.fillRect(25, 23, 2, 4);
-    ctx.fillStyle = "#18b8a8";
-    ctx.fillRect(26, 21, 5, 3);
-    ctx.fillStyle = "#5effcc";
-    ctx.fillRect(28, 22, 3, 1);
+    ctx.fillRect(23, 25, 4, 2);
+    ctx.fillRect(26, 24, 2, 4);
+    // Mini silver egg raygun with turquoise core & eye muzzle
+    ctx.fillStyle = "#7c8590";
+    ctx.fillRect(25, 20, 7, 4);
+    ctx.fillStyle = "#2ef2df";
+    ctx.fillRect(27, 21, 3, 2);
+    ctx.fillStyle = "#9aa3ad";
+    ctx.fillRect(32, 21, 3, 2);
+    ctx.fillStyle = "#5effeb";
+    ctx.fillRect(34, 21, 1, 2);
 
     ctx.fillStyle = "#7d562d";
     ctx.fillRect(12, 37, 2, 8);
@@ -447,142 +464,295 @@ window.PaluSprites = (() => {
     return c;
   }
 
-  // 10. FIRST-PERSON TINY PALU STICK ARM + NARROW TUXEDO SLEEVE + SLEEK TURQUOISE PISTOL
-  // Small, thin wooden stick arm coming out of a slim black tuxedo sleeve with white cuff,
-  // gripping an unmistakable sleek turquoise blaster with bright green-turquoise glow accents!
+  // 10. FIRST-PERSON COSMO CONCEPT A RAYGUN + 4-FINGER WOODEN STICK HAND + TUXEDO SLEEVE
+  // All parts computed in unified rotated gun-local coordinates (lx: negative=front muzzle, positive=rear tail;
+  // ly: negative=top fin, positive=bottom grip) so every piece joins seamlessly with zero gaps!
   function createFirstPersonWeapon(firing) {
-    const { c, ctx } = makeCanvas(96, 84);
+    const { c, ctx } = makeCanvas(128, 96);
 
-    // --- A. SLIM BLACK TUXEDO SLEEVE (narrow & sleek from bottom-right) ---
-    for (let y = 52; y < 84; y++) {
-      const xStart = Math.floor(54 + (y - 52) * 0.55);
-      const xEnd = Math.min(95, xStart + 16);
+    const bodyCx = 66, bodyCy = 40;
+    const ang = 0.32; // +0.32 rad in screen coords -> front (-lx) points UP-LEFT, rear (+lx) points DOWN-RIGHT!
+    const cosA = Math.cos(ang), sinA = Math.sin(ang);
+
+    function toScreen(lx, ly) {
+      return {
+        x: Math.round(bodyCx + lx * cosA - ly * sinA),
+        y: Math.round(bodyCy + lx * sinA + ly * cosA)
+      };
+    }
+
+    // --- A. SLIM BLACK TUXEDO SLEEVE (bottom-right) ---
+    for (let y = 60; y < 96; y++) {
+      const xStart = Math.floor(80 + (y - 60) * 0.62);
+      const xEnd = Math.min(127, xStart + 18);
       for (let x = xStart; x <= xEnd; x++) {
         const d = x - xStart;
-        let col = "#1b1d24";
-        if (d <= 1 || x >= xEnd - 1) col = "#0b0c10";
+        let col = "#191b22";
+        if (d <= 1 || x >= xEnd - 1) col = "#090a0d";
         else if (d <= 5) col = "#2a2e38";
-        else if ((x + y) % 6 === 0) col = "#232630";
+        else if ((x + y) % 5 === 0) col = "#22252f";
         ctx.fillStyle = col;
         ctx.fillRect(x, y, 1, 1);
       }
     }
 
-    // --- B. NEAT WHITE SHIRT CUFF ---
-    for (let y = 47; y < 56; y++) {
-      const xStart = Math.floor(51 + (y - 47) * 0.55);
-      const xEnd = xStart + 14;
+    // --- B. CRISP WHITE SHIRT CUFF ---
+    for (let y = 55; y < 64; y++) {
+      const xStart = Math.floor(76 + (y - 55) * 0.62);
+      const xEnd = xStart + 15;
       for (let x = xStart; x <= xEnd; x++) {
-        let col = "#eef2f6";
-        if (y === 47 || y === 55 || x === xStart || x === xEnd) col = "#64748b";
-        else if (y > 52) col = "#cbd5e1";
+        let col = "#eff3f7";
+        if (y === 55 || y === 63 || x === xStart || x === xEnd) col = "#64748b";
+        else if (y > 60) col = "#cbd5e1";
         ctx.fillStyle = col;
         ctx.fillRect(x, y, 1, 1);
       }
     }
-    // Tiny turquoise cufflink
-    ctx.fillStyle = "#2ce6d2";
-    ctx.fillRect(62, 52, 2, 2);
+    ctx.fillStyle = "#26e8d8";
+    ctx.fillRect(88, 60, 2, 2);
 
-    // --- C. THIN WOODEN STICK FOREARM (matching Palu's tiny twig arm!) ---
-    for (let y = 36; y < 51; y++) {
-      const xStart = Math.floor(45 + (y - 36) * 0.6);
-      const xEnd = xStart + 6; // thin stick!
+    // --- C. THIN WOODEN STICK FOREARM (from white cuff to grip) ---
+    for (let y = 49; y < 60; y++) {
+      const xStart = Math.floor(67 + (y - 49) * 1.05);
+      const xEnd = xStart + 6;
       for (let x = xStart; x <= xEnd; x++) {
         let col = "#9c713f";
-        if (x === xStart || x === xEnd) col = "#4d3218";
+        if (x === xStart || x === xEnd) col = "#4a2f15";
         else if (x === xStart + 1) col = "#b88a52";
-        else if (x === xEnd - 1) col = "#755129";
+        else if (x === xEnd - 1) col = "#734e26";
         ctx.fillStyle = col;
         ctx.fillRect(x, y, 1, 1);
       }
     }
 
-    // --- D. SLEEK TURQUOISE PISTOL (3/4 FPS perspective: angled barrel pointing up-left!) ---
-    // Pistol grip (dark slate-teal)
-    for (let y = 32; y < 50; y++) {
-      const gx = Math.floor(42 + (y - 32) * 0.25);
-      ctx.fillStyle = "#0a2a2e";
-      ctx.fillRect(gx - 1, y, 9, 1);
-      ctx.fillStyle = "#164d54";
-      ctx.fillRect(gx, y, 7, 1);
-      ctx.fillStyle = "#206e75";
-      ctx.fillRect(gx + 1, y, 2, 1);
-    }
-
-    // Trigger guard
-    ctx.fillStyle = "#0a2a2e";
-    ctx.fillRect(36, 35, 7, 6);
-    ctx.fillStyle = "rgba(0,0,0,0)";
-    ctx.clearRect(37, 36, 5, 4);
-    ctx.fillStyle = "#18a89e";
-    ctx.fillRect(36, 40, 7, 1);
-
-    // Sleek angled pistol slide / barrel pointing forward into the forest (from rear right x=50,y=31 to muzzle x=24,y=14)
-    for (let t = 0; t <= 26; t++) {
-      const bx = 48 - t;
-      const by = Math.floor(26 - t * 0.45);
-      const bh = t < 16 ? 11 : 9; // slightly slimmer barrel toward front muzzle
-      for (let dy = 0; dy < bh; dy++) {
-        let col = "#19b5aa"; // rich turquoise body
-        if (dy === 0 || dy === bh - 1 || t === 0 || t === 26) col = "#08292c"; // crisp dark outline
-        else if (dy <= 2) col = "#4ef2df"; // top metallic turquoise highlight
-        else if (dy >= bh - 3) col = "#0f6a6e"; // lower barrel shadow
+    // --- D. THICK ROBUST RIBBED GUNMETAL GRIP + TRIGGER GUARD ---
+    for (let y = 45; y < 78; y++) {
+      const gx = Math.floor(57 + (y - 45) * 0.25);
+      const gw = y > 74 ? 11 : 13;
+      const isGroove = (y % 5 === 0);
+      for (let dx = 0; dx < gw; dx++) {
+        let col = isGroove ? "#22262d" : "#646d77";
+        if (dx === 0 || dx === gw - 1 || y === 77) col = "#14171c";
+        else if (!isGroove && dx >= 2 && dx <= 5) col = "#a4aeb9";
+        else if (!isGroove && dx >= gw - 3) col = "#383e46";
         ctx.fillStyle = col;
-        ctx.fillRect(bx, by + dy, 2, 1);
+        ctx.fillRect(gx + dx, y, 1, 1);
       }
     }
 
-    // Glowing GREEN-TURQUOISE energy strip along the side of the pistol slide!
-    const glowBright = firing ? "#e8fff7" : "#6effc8";
-    const glowMid = firing ? "#7affd0" : "#1fe0a0";
-    for (let t = 3; t <= 22; t++) {
-      const gx = 48 - t;
-      const gy = Math.floor(26 - t * 0.45) + 4;
-      ctx.fillStyle = glowMid;
-      ctx.fillRect(gx, gy, 2, 3);
-      ctx.fillStyle = glowBright;
-      ctx.fillRect(gx, gy + 1, 2, 1);
+    // Trigger guard + trigger blade
+    ctx.fillStyle = "#16191e";
+    ctx.fillRect(44, 46, 15, 11);
+    ctx.fillStyle = "#6b747e";
+    ctx.fillRect(45, 47, 13, 9);
+    ctx.clearRect(47, 48, 9, 6);
+    ctx.fillStyle = "#a3adb8";
+    ctx.fillRect(52, 48, 2, 5);
+
+    // --- E. UNIFIED GUN-SPACE PIXEL RENDERER FOR BODY, FIN, RINGS, SHAFT & EYE MUZZLE ---
+    const rx = 24, ry = 14;
+    const glowCore = firing ? "#ffffff" : "#c8fff9";
+    const glowMid = firing ? "#85fff2" : "#2ff5e2";
+    const glowDim = "#0f7072";
+
+    for (let y = 4; y <= 70; y++) {
+      for (let x = 4; x <= 104; x++) {
+        const dx = x - bodyCx;
+        const dy = y - bodyCy;
+        // Inverse rotation into local gun coordinates
+        const lx = dx * cosA + dy * sinA;
+        const ly = -dx * sinA + dy * cosA;
+
+        // 1. TOP DORSAL FIN (lx: -14..18, ly: -23..-11)
+        if (lx >= -14 && lx <= 18 && ly >= -23 && ly <= -11) {
+          const finTop = -13 - Math.sin(((lx + 14) / 32) * Math.PI) * 7.5;
+          if (ly >= finTop && ly <= -11.5) {
+            const edge = ly < finTop + 1.3 || lx < -12.8 || lx > 16.8;
+            ctx.fillStyle = edge ? "#181b21" : ly < finTop + 2.6 ? "#cfd7e0" : ly < finTop + 4.5 ? "#8b95a0" : "#4b525b";
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+
+        // 2. BULLET-SHAPED TOP SIGHT ON FIN (lx: -21..-4, ly: -24..-18)
+        if (lx >= -21 && lx <= -4 && ly >= -24 && ly <= -18) {
+          const sy = ly + 21;
+          const sh = lx < -17 ? Math.max(0, 2.5 * (1 - (-17 - lx) / 4)) : 2.3;
+          if (Math.abs(sy) <= sh) {
+            if (lx < -17.5) ctx.fillStyle = "#48fff0"; // glowing turquoise bullet tip!
+            else if (Math.abs(sy) > sh - 0.9 || lx > -5) ctx.fillStyle = "#181b21";
+            else ctx.fillStyle = sy < 0 ? "#d6dfe8" : "#6c7580";
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+
+        // 3. DARK TEAL BARREL SHAFT (lx: -44..-31, ly: -3.5..3.5)
+        if (lx >= -44 && lx <= -31 && Math.abs(ly) <= 3.3) {
+          if (Math.abs(ly) > 2.3) ctx.fillStyle = "#122629";
+          else if (ly < -0.5) ctx.fillStyle = "#489ea0";
+          else if (ly > 1.0) ctx.fillStyle = "#194347";
+          else ctx.fillStyle = "#296d70";
+          ctx.fillRect(x, y, 1, 1);
+        }
+
+        // 4. RIBBED BARREL COLLAR RINGS (lx: -32..-21, 3 distinct stepped rings)
+        if (lx >= -32 && lx <= -21) {
+          const ringStep = Math.floor((lx + 32) / 3.6); // 0 (front) .. 2 (rear)
+          const halfH = 6.2 + ringStep * 2.1;
+          const localInRing = (lx + 32) - ringStep * 3.6;
+          if (Math.abs(ly) <= halfH) {
+            if (localInRing < 0.95 || Math.abs(ly) > halfH - 1.1) ctx.fillStyle = "#16191f";
+            else if (ly < -halfH * 0.35) ctx.fillStyle = "#d1dae3";
+            else if (ly > halfH * 0.4) ctx.fillStyle = "#343a43";
+            else ctx.fillStyle = "#7a8490";
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+
+        // 5. POINTED REAR TAIL CAP WITH TURQUOISE RING (lx: 23..30)
+        if (lx >= 23 && lx <= 30) {
+          const capH = Math.max(0, 4.6 * (1 - (lx - 23) / 7.5));
+          if (Math.abs(ly) <= capH) {
+            if (lx < 25.0) ctx.fillStyle = "#30f5e2"; // glowing turquoise rear ring!
+            else if (Math.abs(ly) > capH - 1.1) ctx.fillStyle = "#181b21";
+            else ctx.fillStyle = ly < 0 ? "#b8c2cc" : "#4b525b";
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+
+        // 6. MAIN BRUSHED GUNMETAL EGG-SHAPED BODY
+        const taper = lx > 0 ? 1 - (lx / rx) * 0.2 : 1;
+        const norm = (lx * lx) / (rx * rx) + (ly * ly) / ((ry * taper) * (ry * taper));
+        if (norm <= 1.0) {
+          let col = "#636c76";
+          if (norm > 0.87) col = "#171a20";
+          else if (ly < -ry * 0.45) col = "#cfd8e2";
+          else if (ly < -ry * 0.14) col = "#97a1ac";
+          else if (ly > ry * 0.48) col = "#292e36";
+          else if (ly > ry * 0.20) col = "#434a53";
+          else col = ((Math.floor(ly) + Math.floor(lx / 4)) % 2 === 0) ? "#757f8a" : "#5e6772";
+          ctx.fillStyle = col;
+          ctx.fillRect(x, y, 1, 1);
+
+          // Tiny turquoise vent notches on upper-rear of egg
+          if (lx >= 12 && lx <= 18 && ly >= -10 && ly <= -5) {
+            if (Math.floor(lx) === 13 || Math.floor(lx) === 16) {
+              ctx.fillStyle = "#48f7e6";
+              ctx.fillRect(x, y, 1, 1);
+            } else {
+              ctx.fillStyle = "#174247";
+              ctx.fillRect(x, y, 1, 1);
+            }
+          }
+
+          // HEXAGONAL TURQUOISE SIDE PLATE WITH 3 CONVERGING RAYS + GLOWING CIRCLE
+          let inPlate = false;
+          let isBorder = false;
+          if (lx >= -16 && lx <= 2) {
+            const hexH = 9.0 - Math.abs(lx + 7) * 0.42;
+            if (Math.abs(ly) <= hexH) {
+              inPlate = true;
+              if (Math.abs(ly) > hexH - 1.3 || lx < -14.7) isBorder = true;
+            }
+          } else if (lx > 2 && lx <= 17.5) {
+            const chH = Math.max(1.8, 3.6 - (lx - 2) * 0.11);
+            if (Math.abs(ly) <= chH) {
+              inPlate = true;
+              if (Math.abs(ly) > chH - 1.1 || lx > 16.4) isBorder = true;
+            }
+          }
+          if (inPlate) {
+            ctx.fillStyle = isBorder ? "#232830" : "#072024";
+            ctx.fillRect(x, y, 1, 1);
+            if (!isBorder) {
+              const dOrb = Math.hypot(lx + 9, ly);
+              const onCenterRay = (lx > -7 && lx < 16 && Math.abs(ly) < 1.15);
+              const upperArcY = -3.6 - Math.sin(((lx + 11) / 14) * Math.PI) * 3.0;
+              const onUpperRay = (lx >= -12 && lx <= 1 && Math.abs(ly - upperArcY) < 1.15);
+              const lowerArcY = 3.6 + Math.sin(((lx + 11) / 14) * Math.PI) * 3.0;
+              const onLowerRay = (lx >= -12 && lx <= 1 && Math.abs(ly - lowerArcY) < 1.15);
+
+              if (dOrb < 1.9) ctx.fillStyle = glowCore;
+              else if (dOrb < 3.6 || onCenterRay || onUpperRay || onLowerRay) ctx.fillStyle = glowMid;
+              else if (dOrb < 5.3) ctx.fillStyle = glowDim;
+              else ctx.fillStyle = "#072024";
+              ctx.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+
+        // 7. EYE-SHAPED MUZZLE WITH GLOWING TURQUOISE IRIS (lx: -58..-38)
+        const ex = lx + 48; // centered at lx = -48, ly = 0
+        if (Math.abs(ex) <= 10.5 && Math.abs(ly) <= 7.5) {
+          const almondH = Math.max(0, 7.0 * (1 - Math.abs(ex) / 10.5));
+          if (Math.abs(ly) <= almondH) {
+            const isEdge = Math.abs(ly) > almondH - 1.4 || Math.abs(ex) > 9.0;
+            if (isEdge) {
+              ctx.fillStyle = ly < 0 ? "#c2cbd4" : "#1d2128";
+            } else if (Math.abs(ly) > almondH - 2.6) {
+              ctx.fillStyle = ly < 0 ? "#7d8792" : "#3a404a";
+            } else {
+              const dIris = Math.hypot(ex * 0.85, ly * 1.15);
+              if (dIris < 1.6) ctx.fillStyle = "#ffffff";
+              else if (dIris < 3.3) ctx.fillStyle = firing ? "#c8fff9" : "#38f7e4";
+              else if (dIris < 4.7) ctx.fillStyle = "#129e96";
+              else ctx.fillStyle = "#061e22";
+            }
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
     }
 
-    // Rear glowing iron sight + front glowing barrel tip
-    ctx.fillStyle = glowBright;
-    ctx.fillRect(46, 23, 3, 2); // rear sight
-    ctx.fillRect(22, 13, 3, 2); // front sight
-    ctx.fillStyle = "#082426";
-    ctx.fillRect(20, 15, 3, 6); // muzzle bore
-    ctx.fillStyle = glowBright;
-    ctx.fillRect(21, 16, 2, 4);
-
-    // --- E. TINY WOODEN TWIG FINGERS WRAPPED AROUND PISTOL GRIP ---
-    // Wooden thumb on rear side of grip
-    ctx.fillStyle = "#4d3218";
-    ctx.fillRect(48, 32, 6, 4);
+    // --- F. PALU'S WOODEN HAND WITH EXACTLY FOUR (4) CLEARLY COUNTABLE WOODEN FINGERS ---
+    // Finger 1 (Thumb) — upper-right side of grip
+    ctx.fillStyle = "#472d14";
+    ctx.fillRect(66, 47, 8, 5);
     ctx.fillStyle = "#9c713f";
-    ctx.fillRect(49, 33, 4, 2);
+    ctx.fillRect(67, 48, 6, 3);
+    ctx.fillStyle = "#b88a52";
+    ctx.fillRect(68, 48, 4, 1);
 
-    // 3 tiny articulated wooden twig fingers gripping front of handle
-    for (let f = 0; f < 3; f++) {
-      const fy = 35 + f * 4;
-      ctx.fillStyle = "#4d3218";
-      ctx.fillRect(39, fy, 10, 4);
-      ctx.fillStyle = "#9c713f";
-      ctx.fillRect(40, fy + 1, 8, 2);
-      ctx.fillStyle = "#b88a52";
-      ctx.fillRect(40, fy + 1, 3, 1);
-    }
+    // Finger 2 (Index) — top front of grip / toward trigger
+    ctx.fillStyle = "#472d14";
+    ctx.fillRect(52, 51, 14, 5);
+    ctx.fillStyle = "#9c713f";
+    ctx.fillRect(53, 52, 12, 3);
+    ctx.fillStyle = "#b88a52";
+    ctx.fillRect(54, 52, 5, 1);
+    ctx.fillStyle = "#6e4923";
+    ctx.fillRect(59, 52, 1, 3);
 
-    // --- F. MUZZLE FLASH AT BARREL TIP (x=18, y=17) ---
+    // Finger 3 (Middle) — middle of ribbed grip
+    ctx.fillStyle = "#472d14";
+    ctx.fillRect(54, 57, 14, 5);
+    ctx.fillStyle = "#9c713f";
+    ctx.fillRect(55, 58, 12, 3);
+    ctx.fillStyle = "#b88a52";
+    ctx.fillRect(56, 58, 5, 1);
+    ctx.fillStyle = "#6e4923";
+    ctx.fillRect(61, 58, 1, 3);
+
+    // Finger 4 (Ring/Lower) — lower ribbed grip
+    ctx.fillStyle = "#472d14";
+    ctx.fillRect(56, 63, 13, 5);
+    ctx.fillStyle = "#9c713f";
+    ctx.fillRect(57, 64, 11, 3);
+    ctx.fillStyle = "#b88a52";
+    ctx.fillRect(58, 64, 5, 1);
+    ctx.fillStyle = "#6e4923";
+    ctx.fillRect(62, 64, 1, 3);
+
+    // --- G. MUZZLE FLASH ERUPTING DIRECTLY FROM THE EYE MUZZLE ---
     if (firing) {
-      const mx = 18, my = 17;
-      ctx.fillStyle = "rgba(46, 255, 198, 0.5)";
-      ctx.fillRect(mx - 14, my - 5, 28, 10);
-      ctx.fillRect(mx - 5, my - 13, 10, 26);
-      ctx.fillStyle = "#4dffb8";
-      ctx.fillRect(mx - 10, my - 3, 20, 6);
-      ctx.fillRect(mx - 3, my - 9, 6, 18);
+      const m = toScreen(-57, 0);
+      ctx.fillStyle = "rgba(46, 255, 224, 0.48)";
+      ctx.fillRect(m.x - 11, m.y - 6, 24, 12);
+      ctx.fillRect(m.x - 5, m.y - 12, 10, 24);
+      ctx.fillStyle = "#3ef7e4";
+      ctx.fillRect(m.x - 9, m.y - 3, 18, 6);
+      ctx.fillRect(m.x - 3, m.y - 9, 6, 18);
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(mx - 4, my - 2, 8, 4);
+      ctx.fillRect(m.x - 4, m.y - 2, 8, 4);
     }
 
     return c;
