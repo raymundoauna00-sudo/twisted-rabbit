@@ -1219,7 +1219,8 @@
 
         ctx.drawImage(spr, dx, dy, Math.ceil(w), Math.ceil(h));
 
-        if ((e.type === "ammo" || e.type === "clue") && p.dz < 24) {
+        const nearGrab = grabAnim && Math.hypot(grabAnim.tx - p.sx, grabAnim.ty - p.sy) < 90;
+        if ((e.type === "ammo" || e.type === "clue") && p.dz < 24 && !nearGrab) {
           ctx.fillStyle = e.type === "ammo" ? "#5effeb" : "#ffe88a";
           ctx.font = "bold 11px monospace";
           ctx.textAlign = "center";
@@ -1320,12 +1321,16 @@
     ctx.drawImage(handSpr, -27, -27, 54, 54);
     ctx.restore();
 
-    // 5. Crisp floating pickup label
+    // 5. Crisp floating pickup label (elevated with dark shadow so it never overlaps pickup text)
     if (grabAnim.label) {
-      ctx.fillStyle = grabAnim.label === "FULL" ? "#ffb347" : "#5effeb";
+      const lx = Math.floor(grabAnim.tx);
+      const ly = Math.floor(grabAnim.ty - 46 - u * 20);
       ctx.font = "bold 14px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(grabAnim.label, Math.floor(grabAnim.tx), Math.floor(grabAnim.ty - 32 - u * 18));
+      ctx.fillStyle = "#06161a";
+      ctx.fillText(grabAnim.label, lx + 1, ly + 1);
+      ctx.fillStyle = grabAnim.label === "FULL" ? "#ffb347" : "#5effeb";
+      ctx.fillText(grabAnim.label, lx, ly);
     }
   }
 
