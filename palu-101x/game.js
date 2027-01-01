@@ -1488,7 +1488,7 @@
       const words = clueCardText.split(" ");
       let line1 = "", line2 = "";
       for (const wd of words) {
-        if ((line1 + " " + wd).trim().length <= 54) line1 = (line1 + " " + wd).trim();
+        if (!line2 && (line1 + " " + wd).trim().length <= 54) line1 = (line1 + " " + wd).trim();
         else line2 = (line2 + " " + wd).trim();
       }
       const boxH = line2 ? 38 : 30;
