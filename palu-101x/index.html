@@ -12,6 +12,7 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
       user-select: none;
       -webkit-user-select: none;
     }
@@ -34,10 +35,18 @@
       align-items: center;
       justify-content: center;
       background: radial-gradient(circle at center, #0c2c33 0%, #051014 80%);
+      touch-action: none;
     }
-    canvas#game {
+    #viewport-wrap {
+      position: relative;
       width: min(100vw, calc(100dvh * 16 / 9));
       height: min(100dvh, calc(100vw * 9 / 16));
+      touch-action: none;
+    }
+    canvas#game {
+      width: 100%;
+      height: 100%;
+      display: block;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       box-shadow: 0 0 36px rgba(44, 230, 210, 0.25);
@@ -45,6 +54,99 @@
       cursor: crosshair;
       touch-action: none;
     }
+
+    /* On-screen thumb controls: semi-transparent, positioned cleanly ABOVE the bottom HUD bar */
+    #controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 10;
+    }
+    body.playing #controls {
+      display: block;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 28, 34, 0.48);
+      border: 2px solid rgba(94, 255, 210, 0.52);
+      color: rgba(230, 255, 250, 0.92);
+      font-family: inherit;
+      font-weight: 700;
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      cursor: pointer;
+      transition: transform 0.06s ease, background 0.06s ease;
+    }
+    .ctrl-btn.active,
+    .ctrl-btn:active {
+      background: rgba(34, 211, 197, 0.45);
+      border-color: #94fff4;
+      transform: scale(0.94);
+    }
+
+    /* Bottom-left D-pad arrows (sits above bottom 17% HUD bar) */
+    #dpad {
+      position: absolute;
+      left: clamp(8px, 2vw, 20px);
+      bottom: 19%;
+      display: grid;
+      grid-template-columns: repeat(3, clamp(38px, 6.2vw, 52px));
+      grid-template-rows: repeat(3, clamp(34px, 5.4vw, 46px));
+      gap: 4px;
+    }
+    #dpad .ctrl-btn {
+      border-radius: 10px;
+      font-size: clamp(14px, 2.2vw, 20px);
+      line-height: 1;
+    }
+    #btn-up    { grid-column: 2; grid-row: 1; }
+    #btn-left  { grid-column: 1; grid-row: 2; }
+    #btn-right { grid-column: 3; grid-row: 2; }
+    #btn-down  { grid-column: 2; grid-row: 3; }
+
+    /* Bottom-right FIRE + RELOAD cluster (sits above bottom 17% HUD bar) */
+    #actions {
+      position: absolute;
+      right: clamp(10px, 2.2vw, 22px);
+      bottom: 19%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    #btn-reload {
+      width: clamp(68px, 10vw, 88px);
+      height: clamp(28px, 4.4vw, 36px);
+      border-radius: 8px;
+      font-size: clamp(10px, 1.4vw, 12px);
+      letter-spacing: 0.6px;
+    }
+    #btn-fire {
+      width: clamp(68px, 10.5vw, 90px);
+      height: clamp(68px, 10.5vw, 90px);
+      border-radius: 50%;
+      background: rgba(20, 152, 146, 0.52);
+      border: 2.5px solid rgba(110, 255, 226, 0.85);
+      color: #ffffff;
+      font-size: clamp(13px, 1.9vw, 16px);
+      letter-spacing: 1px;
+      box-shadow: 0 0 18px rgba(46, 245, 223, 0.35);
+    }
+    #btn-fire.active,
+    #btn-fire:active {
+      background: rgba(52, 245, 218, 0.72);
+      box-shadow: 0 0 24px rgba(110, 255, 226, 0.7);
+    }
+
     #rotate-prompt {
       display: none;
       position: fixed;
@@ -93,11 +195,25 @@
 </head>
 <body>
   <div id="stage">
-    <canvas id="game" width="640" height="360"></canvas>
+    <div id="viewport-wrap">
+      <canvas id="game" width="640" height="360"></canvas>
+      <div id="controls" aria-label="Controles del juego">
+        <div id="dpad">
+          <button id="btn-up" class="ctrl-btn" type="button" aria-label="Avanzar más rápido">▲</button>
+          <button id="btn-left" class="ctrl-btn" type="button" aria-label="Esquivar a la izquierda">◀</button>
+          <button id="btn-right" class="ctrl-btn" type="button" aria-label="Esquivar a la derecha">▶</button>
+          <button id="btn-down" class="ctrl-btn" type="button" aria-label="Frenar o retroceder">▼</button>
+        </div>
+        <div id="actions">
+          <button id="btn-reload" class="ctrl-btn" type="button" aria-label="Recargar">RELOAD</button>
+          <button id="btn-fire" class="ctrl-btn" type="button" aria-label="Disparar">FIRE</button>
+        </div>
+      </div>
+    </div>
   </div>
   <div id="rotate-prompt">
     <h2>STICK BOB — PLANETA 101X</h2>
-    <p>Gira tu iPhone en horizontal para ver mejor el escenario y disparar con toda la pantalla.</p>
+    <p>Gira tu iPhone en horizontal para apuntar con el pulgar y usar las flechas y el botón FIRE cómodamente.</p>
     <button id="dismiss-rotate" type="button">Jugar en vertical</button>
   </div>
   <script src="audio.js"></script>
