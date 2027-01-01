@@ -1,17 +1,19 @@
-const CACHE_NAME = "palu-101x-20270101e";
+const CACHE_NAME = "palu-101x-20270101f";
 const PRECACHE = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=20270101e",
-  "./sprites.js?v=20270101e",
-  "./audio.js?v=20270101e",
-  "./game.js?v=20270101e",
-  "./assets/stick-bob-front.png?v=20270101e",
-  "./assets/stick-bob-portrait.png?v=20270101e",
-  "./assets/stick-bob-wood.png?v=20270101e",
+  "./manifest.webmanifest?v=20270101f",
+  "./sprites.js?v=20270101f",
+  "./audio.js?v=20270101f",
+  "./game.js?v=20270101f",
+  "./assets/stick-bob-front.png?v=20270101f",
+  "./assets/stick-bob-portrait.png?v=20270101f",
+  "./assets/stick-bob-wood.png?v=20270101f",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
-  "./assets/apple-touch-icon.png"
+  "./assets/apple-touch-icon.png",
+  "./assets/logo-twisted-rabbit-studios.png?v=20270101f",
+  "./assets/favicon.png?v=20270101f"
 ];
 
 self.addEventListener("install", (event) => {

@@ -7,9 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="PALU 101X" />
   <meta name="theme-color" content="#0b5260" />
-  <link rel="manifest" href="manifest.webmanifest?v=20270101e" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20270101e" />
-  <title>STICK BOB (Agente B) — Planeta 101X</title>
+  <link rel="manifest" href="manifest.webmanifest?v=20270101f" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=20270101f" />
+  <link rel="icon" type="image/png" href="assets/favicon.png?v=20270101f" />
+  <title>PALU: Planeta 101X — Stick Bob (Agente B)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -64,6 +65,25 @@
       cursor: pointer;
       white-space: nowrap;
     }
+    #apk-download {
+      display: none;
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      z-index: 12;
+      background: rgba(8, 34, 38, 0.92);
+      border: 1.5px solid #4dffb8;
+      color: #c8fff6;
+      text-decoration: none;
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(10px, 1.35vw, 12px);
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+    }
+    #apk-download:hover { background: #145b56; color: #ffffff; }
+    body.show-apk #apk-download { display: inline-flex; align-items: center; gap: 6px; }
     #pwa-close-btn {
       background: transparent;
       border: none;
@@ -119,7 +139,7 @@
       background: radial-gradient(circle at 50% 45%, #16494f 0%, #091c20 100%);
       transition: transform 0.08s, filter 0.08s;
     }
-    body.playing #hud-portrait {
+    body.has-hud #hud-portrait {
       display: block;
     }
     #hud-portrait.hurt {
@@ -147,14 +167,18 @@
     /* LEFT inverted-T buttons: ◀  ▶ (strafe/dodge) + ▼ below (hold to crouch) */
     #left-pad {
       position: absolute;
-      left: 2.8%;
+      left: 2.6%;
       bottom: 19%;
       display: grid;
-      grid-template-columns: repeat(3, clamp(42px, 7.2vw, 52px));
-      grid-template-rows: repeat(2, clamp(40px, 6.8vw, 48px));
-      gap: 6px;
+      grid-template-columns: repeat(3, clamp(38px, 6.2vw, 50px));
+      grid-template-rows: repeat(2, clamp(36px, 5.8vw, 46px));
+      gap: 5px;
       pointer-events: none;
       touch-action: none;
+    }
+    @media (min-width: 1024px) and (pointer: fine) {
+      #left-pad, #right-controls { opacity: 0.58; }
+      #left-pad:hover, #right-controls:hover { opacity: 0.95; }
     }
     .pad-btn {
       pointer-events: auto;
@@ -233,8 +257,8 @@
     /* RIGHT Dual-Purpose AIM / FIRE Joystick (iOS Safari hardened) */
     #joy-aim {
       position: relative;
-      width: clamp(92px, 16vw, 118px);
-      height: clamp(92px, 16vw, 118px);
+      width: clamp(86px, 14vw, 110px);
+      height: clamp(86px, 14vw, 110px);
       border-radius: 50%;
       background: rgba(12, 46, 48, 0.46);
       border: 2px solid rgba(77, 255, 184, 0.68);
@@ -326,7 +350,8 @@
     <div id="frame">
       <canvas id="game" width="640" height="360"></canvas>
       <!-- Smooth native-resolution Stick Bob HUD portrait -->
-      <img id="hud-portrait" src="assets/stick-bob-portrait.png?v=20270101e" alt="Stick Bob" />
+      <img id="hud-portrait" src="assets/stick-bob-portrait.png?v=20270101f" alt="Stick Bob" />
+      <a id="apk-download" href="PALU-101X.apk" download="PALU-101X.apk">⬇ Descargar para Android (APK)</a>
       <div id="touch-controls" aria-label="Controles táctiles">
         <!-- LEFT buttons: ◀ ▶ (esquivar) + ▼ (mantener para agacharse) -->
         <div id="left-pad" aria-label="Controles de movimiento y agacharse">
@@ -352,23 +377,23 @@
     </div>
   </div>
   <div id="rotate-prompt">
-    <h2>STICK BOB — PLANETA 101X</h2>
+    <h2>PALU: PLANETA 101X</h2>
     <p>Gira tu iPhone en horizontal para usar ◀ ▼ ▶ (esquivar y agacharse) y el botón FIRE cómodamente.</p>
     <button id="dismiss-rotate" type="button">Jugar así</button>
   </div>
-  <script src="sprites.js?v=20270101e"></script>
-  <script src="audio.js?v=20270101e"></script>
+  <script src="sprites.js?v=20270101f"></script>
+  <script src="audio.js?v=20270101f"></script>
   <div id="pwa-banner" role="region" aria-label="Instalar aplicación">
     <span id="pwa-banner-text"></span>
     <button id="pwa-install-btn" type="button">Instalar app</button>
     <button id="pwa-close-btn" type="button" aria-label="Cerrar">✕</button>
   </div>
-  <script src="game.js?v=20270101e"></script>
+  <script src="game.js?v=20270101f"></script>
   <script>
     (function () {
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
-          navigator.serviceWorker.register("./sw.js?v=20270101e").catch(() => {});
+          navigator.serviceWorker.register("./sw.js?v=20270101f").catch(() => {});
         });
       }
       const isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
@@ -407,7 +432,7 @@
       const isIOS = /iPhone|iPad|iPod/i.test(ua);
       const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
       if (isIOS && isSafari) {
-        textEl.textContent = "Instala el juego: toca Compartir ⬆️ y luego 'Agregar a pantalla de inicio'";
+        textEl.textContent = "Instala PALU: Planeta 101X: toca Compartir ⬆️ y luego 'Agregar a pantalla de inicio'";
         banner.classList.add("show");
       }
     })();

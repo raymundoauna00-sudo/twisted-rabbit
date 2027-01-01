@@ -23,14 +23,16 @@
   const A = window.PaluAudio;
 
   // High-resolution smooth Stick Bob character art & oak wood-grain texture
+  const studioLogoImg = new Image();
+  studioLogoImg.src = "assets/logo-twisted-rabbit-studios.png?v=20270101f";
   const stickBobFrontImg = new Image();
-  stickBobFrontImg.src = "assets/stick-bob-front.png?v=20270101e";
+  stickBobFrontImg.src = "assets/stick-bob-front.png?v=20270101f";
   const stickBobWoodImg = new Image();
   let stickBobWoodPattern = null;
   stickBobWoodImg.onload = () => {
     try { stickBobWoodPattern = ctx.createPattern(stickBobWoodImg, "repeat"); } catch {}
   };
-  stickBobWoodImg.src = "assets/stick-bob-wood.png?v=20270101e";
+  stickBobWoodImg.src = "assets/stick-bob-wood.png?v=20270101f";
 
   function drawSmoothStickBob(dx, dy, dw, dh) {
     if (stickBobFrontImg.complete && stickBobFrontImg.naturalWidth > 0) {
@@ -232,12 +234,67 @@
     "La simulación pega duro."
   ];
 
-  // Lively, smooth auto-walk across 3 sectors (Forest -> Drying Edge -> Desert)
-  const SECTORS = [
-    { name: "SECTOR 1: BOSQUE 101X", count: 8, spawnRate: 2.15, speed: 5.2 },
-    { name: "SECTOR 2: FRONTERA SECA", count: 11, spawnRate: 1.85, speed: 5.8 },
-    { name: "SECTOR 3: DESIERTO 101X", count: 13, spawnRate: 1.65, speed: 6.4 }
+  // 3 Progressive Missions (unlock in order, persisted in localStorage)
+  const MISSIONS = [
+    {
+      id: 0,
+      title: "MISIÓN 1: EL BOSQUE",
+      shortTitle: "El Bosque",
+      biome: 0.0,
+      count: 14,
+      spawnRate: 3.1,
+      speed: 4.9,
+      orbSpeed: 2.65,
+      invuln: 1.5,
+      goalLabel: "Cruza el bosque y avista la nave de Bob y Leo",
+      dialog: "Agente B: «Camino del bosque 101X. Algo grande cruza el cielo más adelante…»",
+      storyAfter: "Viste la nave de Bob y Leo volar sobre los árboles. Su señal te guía directo hacia el desierto."
+    },
+    {
+      id: 1,
+      title: "MISIÓN 2: EL DESIERTO",
+      shortTitle: "El Desierto",
+      biome: 1.0,
+      count: 16,
+      spawnRate: 2.35,
+      speed: 5.5,
+      orbSpeed: 3.15,
+      invuln: 1.2,
+      goalLabel: "Recoge pistas del cuaderno entre las dunas",
+      dialog: "Agente B: «Arena simulada y cactus falsos… pero las hojas del cuaderno son reales.»",
+      storyAfter: "Las pistas revelan la verdad: una horda de palitos corrompidos viene hacia ti. No son enemigos… solo duermen."
+    },
+    {
+      id: 2,
+      title: "MISIÓN 3: LA HORDA DE PALITOS",
+      shortTitle: "La Horda",
+      biome: 0.42,
+      count: 16,
+      spawnRate: 1.55,
+      speed: 5.1,
+      orbSpeed: 3.3,
+      invuln: 1.1,
+      isHorde: true,
+      goalLabel: "Despierta y libera a 16 palitos corrompidos",
+      dialog: "Agente B: «¡No quieren destruirme, están corrompidos! Mi arma de conciencia los despertará.»",
+      storyAfter: "Los palitos despertaron libres de la simulación y celebran a tu lado. La fuga hacia el Planeta 101 apenas comienza… Continuará…"
+    }
   ];
+  const SECTORS = MISSIONS; // Alias for compatibility
+
+  function loadUnlockedMission() {
+    try {
+      const v = parseInt(localStorage.getItem("palu101x_unlocked") || "0", 10);
+      return Number.isFinite(v) ? Math.max(0, Math.min(MISSIONS.length - 1, v)) : 0;
+    } catch { return 0; }
+  }
+  function saveUnlockedMission(idx) {
+    try { localStorage.setItem("palu101x_unlocked", String(Math.max(0, Math.min(MISSIONS.length - 1, idx)))); } catch {}
+  }
+
+  let unlockedMission = loadUnlockedMission();
+  let currentMissionIdx = 0;
+  let sticksAwakened = 0;
 
   function pathCenter(z) {
     return Math.sin(z * 0.046) * 3.2 + Math.sin(z * 0.019) * 1.8;
@@ -249,12 +306,16 @@
   let biomeOverride = null;
   function getBiomeT(zVal) {
     if (biomeOverride !== null) return biomeOverride;
+    const m = MISSIONS[currentMissionIdx];
+    if (m) return m.biome;
     const z = zVal === undefined ? camZ : zVal;
     return Math.max(0, Math.min(1, (z - 55) / 180));
   }
 
-  // Game State
-  let state = "title"; // "title" | "intro" | "playing" | "win" | "lose"
+  // Game State: "splash" -> "title" -> "missions" -> ("intro") -> "playing" -> "win" | "lose"
+  let state = "splash";
+  let splashTimer = 0;
+  let splashJinglePlayed = false;
   let introIdx = 0;
   let introFade = 0;
   let time = 0;
@@ -289,6 +350,9 @@
   function setGameState(next) {
     state = next;
     document.body.classList.toggle("playing", state === "playing");
+    document.body.classList.toggle("has-hud", state === "playing" || state === "win" || state === "lose");
+    const isNativeApp = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    document.body.classList.toggle("show-apk", !isNativeApp && (state === "title" || state === "missions"));
   }
   let lastStepHalf = 0;
 
@@ -435,14 +499,16 @@
     nextClueZ = 38;
     clueCardText = "";
     clueCardTimer = 0;
-    sectorIdx = 0;
+    const m = MISSIONS[currentMissionIdx] || MISSIONS[0];
+    sectorIdx = currentMissionIdx;
     sectorSpawned = 0;
     sectorCleared = 0;
-    spawnTimer = 1.0;
-    bannerText = SECTORS[0].name;
-    bannerTimer = 2.6;
-    dialogText = SECTOR_DIALOGS[0];
-    dialogTimer = 4.4;
+    sticksAwakened = 0;
+    spawnTimer = currentMissionIdx === 0 ? 1.8 : 1.2;
+    bannerText = m.title;
+    bannerTimer = 2.8;
+    dialogText = m.dialog;
+    dialogTimer = 4.8;
     quipText = "";
     quipTimer = 0;
     grabAnim = null;
@@ -491,11 +557,16 @@
     A.playUi();
   }
 
-  function startGame() {
+  function startMission(idx) {
+    currentMissionIdx = Math.max(0, Math.min(MISSIONS.length - 1, idx || 0));
     A.ensure();
     resetGame();
     setGameState("playing");
     A.playSectorClear();
+  }
+
+  function startGame() {
+    startMission(currentMissionIdx);
   }
 
   function startReload() {
@@ -516,14 +587,16 @@
     const pc = pathCenter(z);
     const r = Math.random();
 
-    // Balanced power-up spawns along the path (heart, shield, speed, rapid-fire)
+    const curM = MISSIONS[currentMissionIdx] || MISSIONS[0];
+    // Balanced power-up spawns along the path (more generous in Misión 1 so players reach 1:10!)
     const hasPowerup = enemies.some(e => e.type === "heart" || e.type === "shield" || e.type === "speed" || e.type === "rapid");
-    if (!hasPowerup && Math.random() < 0.28) {
+    const pwrChance = currentMissionIdx === 0 ? 0.36 : 0.28;
+    if (!hasPowerup && Math.random() < pwrChance) {
       const pool = hp <= MAX_HP - 2 ? ["heart", "heart", "shield", "speed", "rapid"] : ["shield", "speed", "rapid", "heart"];
       const pType = pool[Math.floor(Math.random() * pool.length)];
       enemies.push({
         type: pType,
-        x: pc + (Math.random() - 0.5) * 2.4,
+        x: pc + (Math.random() - 0.5) * 2.2,
         y: 0.78,
         z: camZ + 34,
         hp: 1,
@@ -533,7 +606,29 @@
       });
     }
 
-    if (r < 0.44) {
+    // Misión 3: La Horda de Palitos — crowd of corrupted sticks rushing toward Stick Bob to be awakened!
+    if (curM.isHorde) {
+      const crowdCount = Math.random() < 0.45 && sectorSpawned + 1 < curM.count ? 2 : 1;
+      for (let k = 0; k < crowdCount; k++) {
+        const laneOffset = crowdCount === 2 ? (k === 0 ? -1.15 : 1.15) : (Math.random() - 0.5) * 2.6;
+        enemies.push({
+          type: "corrupted_stick",
+          x: pc + laneOffset,
+          y: 0,
+          z: z + k * 3.5,
+          vz: -(1.35 + Math.random() * 0.35),
+          swayOffset: Math.random() * Math.PI * 2,
+          hp: 2,
+          maxHp: 2,
+          hitFlash: 0,
+          anim: Math.random() * 10
+        });
+        sectorSpawned++;
+      }
+      return;
+    }
+
+    if (r < 0.48) {
       enemies.push({
         type: "glitch",
         x: pc + (Math.random() - 0.5) * 2.8,
@@ -640,7 +735,7 @@
     }
     hp = Math.max(0, hp - 1);
     hurtFlash = 0.52;
-    invulnTimer = 0.85;
+    invulnTimer = (MISSIONS[currentMissionIdx]?.invuln) || 1.25;
     shakeTimer = 0.25;
     glitchFlicker = 0.20;
     faceMood = "hurt";
@@ -793,7 +888,7 @@
     let best = null;
     let bestDist = maxRadius;
     for (const e of enemies) {
-      if (e.type !== "glitch" && e.type !== "observer" && e.type !== "obstacle") continue;
+      if (e.type !== "glitch" && e.type !== "observer" && e.type !== "obstacle" && e.type !== "corrupted_stick") continue;
       const p = project(e.x, e.y, e.z);
       if (!p || p.dz <= 1.2 || p.dz >= 44) continue;
       if (p.sx < 20 || p.sx > W - 20 || p.sy < 14 || p.sy > VIEW_H + 10) continue;
@@ -802,7 +897,7 @@
       let ty = p.sy;
       let bw = p.scale * 1.1;
       let bh = p.scale * 1.3;
-      if (e.type === "glitch") {
+      if (e.type === "glitch" || e.type === "corrupted_stick") {
         ty = p.sy - p.scale * 0.56;
         bw = p.scale * 1.2;
         bh = p.scale * 1.55;
@@ -843,8 +938,44 @@
       return;
     }
 
+    if (state === "splash") {
+      if (!splashJinglePlayed) { splashJinglePlayed = true; A.playStudioJingle(); }
+      setGameState("title");
+      return;
+    }
+
     if (state === "title") {
-      beginIntro();
+      if (!splashJinglePlayed) { splashJinglePlayed = true; A.playUi(); }
+      setGameState("missions");
+      return;
+    }
+
+    if (state === "missions") {
+      // Check bottom "VER HISTORIA (INTRO)" button
+      if (ty >= 290 && ty <= 330 && tx >= W * 0.5 - 120 && tx <= W * 0.5 + 120) {
+        beginIntro();
+        return;
+      }
+      // Check the 3 mission cards
+      const cardW = 180, gap = 16;
+      const startX = Math.floor((W - (cardW * 3 + gap * 2)) * 0.5);
+      for (let i = 0; i < MISSIONS.length; i++) {
+        const cx = startX + i * (cardW + gap);
+        if (tx >= cx && tx <= cx + cardW && ty >= 80 && ty <= 284) {
+          if (i <= unlockedMission) {
+            currentMissionIdx = i;
+            if (i === 0 && unlockedMission === 0 && !sessionStorage.getItem("palu_intro_seen")) {
+              try { sessionStorage.setItem("palu_intro_seen", "1"); } catch {}
+              beginIntro();
+            } else {
+              startMission(i);
+            }
+          } else {
+            A.playEmptyClick();
+          }
+          return;
+        }
+      }
       return;
     }
 
@@ -864,7 +995,17 @@
     }
 
     if (state === "win" || state === "lose") {
-      if (ty > 210 && ty < 290) startGame();
+      if (ty >= 174 && ty <= 220) {
+        if (state === "win" && currentMissionIdx < MISSIONS.length - 1) {
+          startMission(currentMissionIdx + 1);
+        } else if (state === "win") {
+          setGameState("missions");
+        } else {
+          startMission(currentMissionIdx);
+        }
+      } else if (ty >= 224 && ty <= 262) {
+        setGameState("missions");
+      }
       return;
     }
 
@@ -950,7 +1091,7 @@
 
     if (!hitSomething) {
       const sorted = enemies
-        .filter(e => e.type === "glitch" || e.type === "observer" || e.type === "obstacle")
+        .filter(e => e.type === "glitch" || e.type === "observer" || e.type === "obstacle" || e.type === "corrupted_stick")
         .map(e => ({ e, p: project(e.x, e.y, e.z) }))
         .filter(it => it.p && it.p.dz > 1.2 && it.p.dz < 56)
         .sort((a, b) => a.p.dz - b.p.dz);
@@ -958,7 +1099,7 @@
       for (const item of sorted) {
         const { e, p } = item;
         let hw, hh, cy;
-        if (e.type === "glitch") {
+        if (e.type === "glitch" || e.type === "corrupted_stick") {
           hw = p.scale * 0.78 + pad;
           hh = p.scale * 1.15 + pad;
           cy = p.sy - hh * 0.48;
@@ -978,7 +1119,27 @@
           e.hp--;
           e.hitFlash = 0.14;
           if (e.hp <= 0) {
-            handleEnemyKilled(e, p, cy);
+            if (e.type === "corrupted_stick") {
+              // Consciousness gun AWAKENS & FREES corrupted sticks instead of killing them!
+              e.type = "awakened_stick";
+              e.awakeTimer = 3.2;
+              e.cheerSide = e.x >= pathCenter(e.z) ? 1 : -1;
+              sticksAwakened++;
+              sectorCleared++;
+              score += 110;
+              spawnDissolve(p.sx, cy, p.scale, ["#4dffb8", "#7afce8", "#ffffff", "#ffe88a"], 20);
+              A.playAwaken();
+              quipText = "¡Palito liberado y despierto! (" + sticksAwakened + "/" + MISSIONS[currentMissionIdx].count + ")";
+              quipTimer = 1.7;
+              killsSinceDrop++;
+              if (killsSinceDrop >= nextDropThreshold) {
+                killsSinceDrop = 0;
+                nextDropThreshold = nextDropThreshold === 5 ? 7 : 5;
+                spawnAmmoDropAt(e.x, e.z);
+              }
+            } else {
+              handleEnemyKilled(e, p, cy);
+            }
           } else {
             e.z += 1.2;
             spawnDissolve(p.sx, cy, p.scale * 0.5, ["#4dffb8", "#ffffff"], 10);
@@ -1000,6 +1161,13 @@
   function update(dt) {
     time += dt;
     introFade = Math.min(1, introFade + dt * 4.5);
+    if (state === "splash") {
+      splashTimer += dt;
+      if (splashTimer >= 2.8) {
+        setGameState("title");
+      }
+      return;
+    }
 
     if (glitchFlicker > 0) glitchFlicker = Math.max(0, glitchFlicker - dt);
     if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt);
@@ -1236,9 +1404,30 @@
             targetX: pathCenter(camZ) + playerStrafe,
             targetY: isHighOrb ? 0.92 : 0.46,
             high: isHighOrb,
-            speed: 3.6 + sectorIdx * 0.45,
+            speed: (MISSIONS[currentMissionIdx]?.orbSpeed) || 2.8,
             anim: 0
           });
+        }
+      } else if (e.type === "corrupted_stick") {
+        e.z += e.vz * dt;
+        e.x = pathCenter(e.z) + Math.sin(e.anim * 2.2 + e.swayOffset) * 1.45;
+        if (e.z <= camZ + 2.3) {
+          const curCamX = pathCenter(camZ) + playerStrafe;
+          enemies.splice(i, 1);
+          sectorCleared++;
+          if (Math.abs(e.x - curCamX) < 1.05) {
+            damagePlayer("¡Un palito corrompido chocó contigo!");
+          } else {
+            score += 20;
+          }
+        }
+      } else if (e.type === "awakened_stick") {
+        // Awakened stick cheers, glows turquoise, and steps joyfully beside the path!
+        e.awakeTimer -= dt;
+        e.x += (e.cheerSide || 1) * 1.4 * dt;
+        e.y = Math.abs(Math.sin(time * 9 + e.anim)) * 0.25;
+        if (e.awakeTimer <= 0 || e.z <= camZ + 1.0) {
+          enemies.splice(i, 1);
         }
       } else if (e.type === "obstacle") {
         if (e.z <= camZ + 2.3) {
@@ -1293,23 +1482,16 @@
       }
     }
 
-    const activeHostiles = enemies.filter(e => e.type === "glitch" || e.type === "observer" || e.type === "obstacle").length;
+    const activeHostiles = enemies.filter(e => e.type === "glitch" || e.type === "observer" || e.type === "obstacle" || e.type === "corrupted_stick").length;
     if (sectorSpawned >= sec.count && activeHostiles === 0 && orbs.length === 0) {
-      if (sectorIdx < SECTORS.length - 1) {
-        sectorIdx++;
-        sectorSpawned = 0;
-        sectorCleared = 0;
-        spawnTimer = 1.8;
-        bannerText = SECTORS[sectorIdx].name;
-        bannerTimer = 2.8;
-        dialogText = SECTOR_DIALOGS[sectorIdx];
-        dialogTimer = 4.6;
-        A.playSectorClear();
-      } else {
-        setGameState("win");
-        faceMood = "win";
-        A.playSectorClear();
+      // Unlock next mission and save progress in localStorage!
+      if (currentMissionIdx + 1 > unlockedMission && currentMissionIdx + 1 < MISSIONS.length) {
+        unlockedMission = currentMissionIdx + 1;
+        saveUnlockedMission(unlockedMission);
       }
+      setGameState("win");
+      faceMood = "win";
+      A.playSectorClear();
     }
   }
 
@@ -1563,34 +1745,80 @@
 
     drawList.sort((a, b) => b.p.dz - a.p.dz);
 
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, VIEW_H);
+    ctx.clip();
+
     for (const item of drawList) {
       const { p } = item;
       if (item.kind === "scenery") {
         const sc = item.obj;
         if (sc.kind === "tree") {
           const spr = S.trees[sc.variant];
-          const h = p.scale * 6.4 * sc.scale;
+          const h = Math.min(VIEW_H * 1.15, p.scale * 5.8 * sc.scale);
           const w = h * (spr.width / spr.height);
-          ctx.drawImage(spr, Math.floor(p.sx - w * 0.5), Math.floor(p.sy - h * 0.96), Math.ceil(w), Math.ceil(h));
+          const topY = Math.max(-18, Math.floor(p.sy - h * 0.96));
+          ctx.drawImage(spr, Math.floor(p.sx - w * 0.5), topY, Math.ceil(w), Math.ceil(h));
         } else if (sc.kind === "cactus") {
           const spr = S.cactus[sc.variant];
-          const h = p.scale * 3.8 * sc.scale;
+          const h = Math.min(VIEW_H * 0.95, p.scale * 3.6 * sc.scale);
           const w = h * (spr.width / spr.height);
           ctx.drawImage(spr, Math.floor(p.sx - w * 0.5), Math.floor(p.sy - h * 0.95), Math.ceil(w), Math.ceil(h));
         } else if (sc.kind === "rock") {
           const spr = S.desertRock;
-          const h = p.scale * 1.45 * sc.scale;
+          const h = p.scale * 1.35 * sc.scale;
           const w = h * (spr.width / spr.height);
           ctx.drawImage(spr, Math.floor(p.sx - w * 0.5), Math.floor(p.sy - h * 0.9), Math.ceil(w), Math.ceil(h));
         } else {
+          // Reduce near-grass height & fade alpha smoothly so foreground grass never obscures enemies
+          if (p.dz < 2.6) continue;
           const spr = sc.kind === "dryShrub" ? S.dryShrub : S.grass[sc.variant];
-          const h = p.scale * 1.2 * sc.scale;
+          const nearAlpha = p.dz < 6.5 ? Math.max(0.18, (p.dz - 2.6) / 3.9) : 1.0;
+          const h = Math.min(58, p.scale * 0.78 * sc.scale);
           const w = h * (spr.width / spr.height);
-          ctx.drawImage(spr, Math.floor(p.sx - w * 0.5), Math.floor(p.sy - h * 0.9), Math.ceil(w), Math.ceil(h));
+          ctx.globalAlpha = nearAlpha;
+          ctx.drawImage(spr, Math.floor(p.sx - w * 0.5), Math.floor(p.sy - h * 0.88), Math.ceil(w), Math.ceil(h));
+          ctx.globalAlpha = 1;
         }
       } else if (item.kind === "enemy") {
         const e = item.obj;
         let spr, w, h, dx, dy;
+        if (e.type === "corrupted_stick" || e.type === "awakened_stick") {
+          const isAwake = e.type === "awakened_stick";
+          h = Math.min(VIEW_H * 0.78, p.scale * 2.35);
+          w = h * 0.52;
+          dx = Math.floor(p.sx - w * 0.5);
+          dy = Math.floor(p.sy - h * 0.95);
+          // Aura behind stick: glitchy crimson-purple when corrupted, warm glowing turquoise when awakened!
+          const ag = ctx.createRadialGradient(p.sx, dy + h * 0.45, w * 0.15, p.sx, dy + h * 0.45, w * 1.1);
+          ag.addColorStop(0, isAwake ? "rgba(77, 255, 184, 0.78)" : "rgba(255, 42, 110, 0.62)");
+          ag.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = ag;
+          ctx.beginPath();
+          ctx.arc(p.sx, dy + h * 0.45, w * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+          // Ground shadow
+          ctx.fillStyle = "rgba(12, 18, 16, 0.36)";
+          ctx.fillRect(Math.floor(p.sx - w * 0.36), Math.floor(p.sy - 3), Math.ceil(w * 0.72), 6);
+          // Draw smooth Stick character body
+          drawSmoothStickBob(dx, dy, w, h);
+          // Corrupted red-glitch visor/eyes vs happy glowing cyan eyes + cheer tag
+          if (!isAwake) {
+            const jx = (Math.floor(time * 18 + e.anim) % 2 === 0 ? 1 : -1);
+            ctx.fillStyle = "#ff2a6d";
+            ctx.fillRect(Math.floor(dx + w * 0.30 + jx), Math.floor(dy + h * 0.22), Math.max(3, Math.floor(w * 0.16)), Math.max(3, Math.floor(h * 0.05)));
+            ctx.fillRect(Math.floor(dx + w * 0.56 + jx), Math.floor(dy + h * 0.22), Math.max(3, Math.floor(w * 0.16)), Math.max(3, Math.floor(h * 0.05)));
+            ctx.fillStyle = "rgba(255, 42, 133, 0.30)";
+            ctx.fillRect(dx + 2, dy + Math.floor(h * 0.38), w - 4, 3);
+          } else {
+            ctx.fillStyle = "#5effbd";
+            ctx.font = "bold 10px monospace";
+            ctx.textAlign = "center";
+            ctx.fillText("¡DESPIERTO!", Math.floor(p.sx), Math.max(14, dy - 5));
+          }
+          continue;
+        }
         if (e.type === "glitch") {
           spr = S.glitch[Math.floor(time * 8 + e.anim) % 2];
           h = p.scale * 2.25;
@@ -1693,12 +1921,12 @@
       } else if (item.kind === "orb") {
         const o = item.obj;
         const spr = S.orb[Math.floor(time * 12 + o.anim) % 2];
-        const sz = Math.max(12, p.scale * 0.9);
+        const sz = Math.min(64, Math.max(12, p.scale * 0.85));
         ctx.drawImage(spr, Math.floor(p.sx - sz * 0.5), Math.floor(p.sy - sz * 0.5), Math.ceil(sz), Math.ceil(sz));
       }
     }
+    ctx.restore();
   }
-
   function drawBeamsAndParticles() {
     for (const b of beams) {
       const alpha = b.life / 0.12;
@@ -2189,95 +2417,228 @@
       ctx.globalAlpha = 1;
     }
 
-    // --- TITLE SCREEN ---
-    if (state === "title") {
-      ctx.fillStyle = "rgba(7, 22, 26, 0.45)";
+    // --- TWISTED RABBIT STUDIOS OPENING SPLASH (2.8s, skippable) ---
+    if (state === "splash") {
+      const bg = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.45, W * 0.65);
+      bg.addColorStop(0, "#103238");
+      bg.addColorStop(0.65, "#061418");
+      bg.addColorStop(1, "#020709");
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      ctx.fillStyle = "rgba(12, 26, 32, 0.90)";
-      ctx.fillRect(54, 28, W - 108, H - 56);
+      const fadeIn = Math.min(1, splashTimer / 0.55);
+      const fadeOut = splashTimer > 2.3 ? Math.max(0, 1 - (splashTimer - 2.3) / 0.5) : 1;
+      const alpha = fadeIn * fadeOut;
+      const scale = 0.88 + fadeIn * 0.12;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (studioLogoImg.complete && studioLogoImg.naturalWidth > 0) {
+        const lw = Math.floor(215 * scale);
+        const lh = Math.floor(lw * (studioLogoImg.naturalHeight / studioLogoImg.naturalWidth));
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(studioLogoImg, Math.floor(W * 0.5 - lw * 0.5), Math.floor(H * 0.44 - lh * 0.5), lw, lh);
+        ctx.imageSmoothingEnabled = false;
+      } else {
+        ctx.fillStyle = "#d9b45a";
+        ctx.font = "bold 28px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("TWISTED RABBIT STUDIOS", W * 0.5, H * 0.45);
+      }
+      ctx.fillStyle = "#7afce8";
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("PRESENTA", W * 0.5, H - 56);
+      ctx.fillStyle = "rgba(180, 230, 224, 0.55)";
+      ctx.font = "10px monospace";
+      ctx.fillText("Toca para saltar", W * 0.5, H - 22);
+      ctx.restore();
+      return;
+    }
+
+    // --- UNIFIED TITLE SCREEN ("PALU: PLANETA 101X" / "Stick Bob — Agente B") ---
+    if (state === "title") {
+      ctx.fillStyle = "rgba(7, 22, 26, 0.48)";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(12, 26, 32, 0.92)";
+      ctx.fillRect(46, 24, W - 92, H - 52);
       ctx.strokeStyle = "#2ce6d2";
       ctx.lineWidth = 2;
-      ctx.strokeRect(55, 29, W - 110, H - 58);
+      ctx.strokeRect(47, 25, W - 94, H - 54);
       ctx.lineWidth = 1;
 
-      drawSmoothStickBob(78, 66, 114, 152);
+      drawSmoothStickBob(68, 58, 114, 156);
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#083033";
-      ctx.font = "bold 36px monospace";
-      ctx.fillText("STICK BOB", 220, 96);
+      ctx.font = "bold 30px monospace";
+      ctx.fillText("PALU: PLANETA 101X", 204, 86);
       ctx.fillStyle = "#5effbd";
-      ctx.fillText("STICK BOB", 218, 94);
+      ctx.fillText("PALU: PLANETA 101X", 202, 84);
 
       ctx.fillStyle = "#7afce8";
-      ctx.font = "bold 16px monospace";
-      ctx.fillText("AGENTE B · PLANETA 101X", 218, 120);
+      ctx.font = "bold 15px monospace";
+      ctx.fillText("Stick Bob — Agente B", 202, 110);
 
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "12px monospace";
-      ctx.fillText("Capítulo 1: Parte de la historia de LEO", 218, 148);
-      ctx.fillText("◀ ▶ (A/D): esquivar · ▼ (S/C): agacharse", 218, 168);
-      ctx.fillText("FIRE: toca dispara · arrastra mira · 2x ráfaga", 218, 188);
-      ctx.fillText("Recarga (3 s): RELOAD [R] · Power-ups en ruta", 218, 208);
+      ctx.fillText("3 Misiones: El Bosque · El Desierto · La Horda", 202, 138);
+      ctx.fillText("◀ ▶ (A/D): esquivar · ▼ (S/C): agacharse", 202, 158);
+      ctx.fillText("FIRE: toca dispara · arrastra mira · 2x ráfaga", 202, 178);
+      ctx.fillText("Recarga (3 s): RELOAD [R] · Power-ups en ruta", 202, 198);
 
       const pulse = Math.floor(time * 3) % 2 === 0;
       ctx.fillStyle = pulse ? "#18a89e" : "#127a75";
-      ctx.fillRect(218, 232, 300, 42);
+      ctx.fillRect(202, 222, 310, 42);
       ctx.strokeStyle = "#7afce8";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(218.5, 232.5, 299, 41);
+      ctx.strokeRect(202.5, 222.5, 309, 41);
       ctx.lineWidth = 1;
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 18px monospace";
+      ctx.font = "bold 17px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("TOCA PARA EMPEZAR", 218 + 150, 259);
+      ctx.fillText("ELEGIR MISIÓN", 202 + 155, 249);
 
       for (let i = 0; i < 3; i++) {
-        ctx.drawImage(S.heartFull, 88 + i * 32, 238, 26, 23);
+        ctx.drawImage(S.heartFull, 78 + i * 32, 228, 26, 23);
       }
     }
 
-    // --- WIN / LOSE SCREEN ---
+    // --- MISSION SELECT SCREEN (3 Unlockable Missions) ---
+    if (state === "missions") {
+      ctx.fillStyle = "rgba(6, 18, 22, 0.86)";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#5effbd";
+      ctx.font = "bold 22px monospace";
+      ctx.fillText("PALU: PLANETA 101X — MISIONES", W * 0.5, 42);
+      ctx.fillStyle = "#94d9d2";
+      ctx.font = "12px monospace";
+      ctx.fillText("Stick Bob — Agente B · Toca una misión desbloqueada para jugar", W * 0.5, 62);
+
+      const cardW = 180, cardH = 196, gap = 16;
+      const startX = Math.floor((W - (cardW * 3 + gap * 2)) * 0.5);
+      const cardY = 82;
+
+      MISSIONS.forEach((m, i) => {
+        const cx = startX + i * (cardW + gap);
+        const locked = i > unlockedMission;
+        const completed = i < unlockedMission;
+
+        ctx.fillStyle = locked ? "rgba(18, 24, 30, 0.88)" : "rgba(12, 34, 40, 0.94)";
+        ctx.fillRect(cx, cardY, cardW, cardH);
+        ctx.strokeStyle = locked ? "#3b4854" : completed ? "#ffe88a" : "#4dffb8";
+        ctx.lineWidth = locked ? 1.5 : 2;
+        ctx.strokeRect(cx + 0.5, cardY + 0.5, cardW - 1, cardH - 1);
+        ctx.lineWidth = 1;
+
+        // Mini biome preview banner
+        ctx.fillStyle = i === 0 ? "#166b66" : i === 1 ? "#8c6d3b" : "#3a224d";
+        ctx.fillRect(cx + 8, cardY + 8, cardW - 16, 46);
+        if (i === 0) {
+          ctx.drawImage(S.trees[0], cx + 22, cardY + 10, 30, 42);
+          ctx.drawImage(S.trees[1], cx + cardW - 52, cardY + 12, 28, 40);
+        } else if (i === 1) {
+          ctx.drawImage(S.cactus[0], cx + 26, cardY + 14, 24, 38);
+          ctx.drawImage(S.cluePage, cx + cardW - 52, cardY + 20, 24, 28);
+        } else {
+          drawSmoothStickBob(cx + cardW * 0.5 - 16, cardY + 10, 32, 42);
+        }
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = locked ? "#64748b" : "#5effbd";
+        ctx.font = "bold 12px monospace";
+        ctx.fillText("MISIÓN " + (i + 1), cx + cardW * 0.5, cardY + 72);
+
+        ctx.fillStyle = locked ? "#94a3b8" : "#ffffff";
+        ctx.font = "bold 13px monospace";
+        ctx.fillText(m.shortTitle.toUpperCase(), cx + cardW * 0.5, cardY + 90);
+
+        ctx.fillStyle = locked ? "#64748b" : "#cbd5e1";
+        ctx.font = "10px monospace";
+        const glines = wrapLines(m.goalLabel, 24);
+        glines.slice(0, 3).forEach((ln, li) => {
+          ctx.fillText(ln, cx + cardW * 0.5, cardY + 112 + li * 13);
+        });
+
+        // Action button inside card
+        ctx.fillStyle = locked ? "#25303a" : "#158f86";
+        ctx.fillRect(cx + 16, cardY + cardH - 36, cardW - 32, 26);
+        ctx.strokeStyle = locked ? "#475569" : "#7afce8";
+        ctx.strokeRect(cx + 16.5, cardY + cardH - 35.5, cardW - 33, 25);
+        ctx.fillStyle = locked ? "#94a3b8" : "#ffffff";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(locked ? "🔒 BLOQUEADA" : completed ? "★ JUGAR DE NUEVO" : "▶ JUGAR", cx + cardW * 0.5, cardY + cardH - 19);
+      });
+
+      // Bottom story intro replay button
+      ctx.fillStyle = "#102d33";
+      ctx.fillRect(W * 0.5 - 110, 294, 220, 30);
+      ctx.strokeStyle = "#4dffb8";
+      ctx.strokeRect(W * 0.5 - 109.5, 294.5, 219, 29);
+      ctx.fillStyle = "#c8fff6";
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("VER HISTORIA (INTRO)", W * 0.5, 313);
+    }
+
+    // --- MISSION COMPLETE / GAME OVER SCREEN ---
     if (state === "win" || state === "lose") {
-      ctx.fillStyle = "rgba(8, 14, 18, 0.74)";
+      const m = MISSIONS[currentMissionIdx] || MISSIONS[0];
+      ctx.fillStyle = "rgba(8, 14, 18, 0.78)";
       ctx.fillRect(0, 0, W, VIEW_H);
 
       ctx.fillStyle = "#121d24";
-      ctx.fillRect(86, 36, W - 172, 230);
+      ctx.fillRect(68, 24, W - 136, 252);
       ctx.strokeStyle = state === "win" ? "#5effbd" : "#ff4d5a";
       ctx.lineWidth = 2;
-      ctx.strokeRect(87, 37, W - 174, 228);
+      ctx.strokeRect(69, 25, W - 138, 250);
       ctx.lineWidth = 1;
 
       ctx.textAlign = "center";
       ctx.fillStyle = state === "win" ? "#5effbd" : "#ff5c6c";
-      ctx.font = "bold 24px monospace";
-      ctx.fillText(state === "win" ? "¡MISIÓN COMPLETADA!" : "AGENTE B CAÍDO", W * 0.5, 76);
+      ctx.font = "bold 22px monospace";
+      ctx.fillText(state === "win" ? "¡" + m.title + " COMPLETADA!" : "AGENTE B CAÍDO", W * 0.5, 58);
 
       ctx.fillStyle = "#e2e8f0";
-      ctx.font = "13px monospace";
-      const sub = state === "win"
-        ? "Stick Bob cruzó del bosque al desierto rumbo al Planeta 101."
-        : "Volviste a ser leña. Los observadores sonríen.";
-      ctx.fillText(sub, W * 0.5, 108);
+      ctx.font = "12px monospace";
+      const msg = state === "win" ? m.storyAfter : "Volviste a ser leña. ¡Inténtalo de nuevo, Agente B!";
+      const lines = wrapLines(msg, 56);
+      lines.slice(0, 3).forEach((ln, li) => {
+        ctx.fillText(ln, W * 0.5, 86 + li * 16);
+      });
 
       const acc = shotsFired > 0 ? Math.round((shotsHit / shotsFired) * 100) : 0;
       ctx.fillStyle = "#7afce8";
-      ctx.font = "bold 16px monospace";
-      ctx.fillText("PUNTOS: " + score + "   PRECISIÓN: " + acc + "%", W * 0.5, 148);
+      ctx.font = "bold 15px monospace";
+      const extraStat = m.isHorde ? ("   LIBERADOS: " + sticksAwakened + "/" + m.count) : ("   PISTAS: " + cluesFound + "/5");
+      ctx.fillText("PUNTOS: " + score + "   PRECISIÓN: " + acc + "%" + extraStat, W * 0.5, 152);
 
-      ctx.fillStyle = "#ffe88a";
-      ctx.font = "bold 13px monospace";
-      ctx.fillText("PISTAS DEL CUADERNO: " + cluesFound + "/5   SECTOR: " + (sectorIdx + 1) + "/3", W * 0.5, 178);
-
+      // Primary button: Next Mission / Replay
       ctx.fillStyle = "#18a89e";
-      ctx.fillRect(W * 0.5 - 120, 204, 240, 40);
+      ctx.fillRect(W * 0.5 - 126, 178, 252, 38);
       ctx.strokeStyle = "#7afce8";
-      ctx.strokeRect(W * 0.5 - 119.5, 204.5, 239, 39);
+      ctx.strokeRect(W * 0.5 - 125.5, 178.5, 251, 37);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 16px monospace";
-      ctx.fillText("JUGAR DE NUEVO", W * 0.5, 230);
+      ctx.font = "bold 15px monospace";
+      const btnLbl = state === "win" && currentMissionIdx < MISSIONS.length - 1
+        ? "SIGUIENTE: MISIÓN " + (currentMissionIdx + 2)
+        : state === "win"
+        ? "VOLVER A MISIONES"
+        : "REINTENTAR MISIÓN";
+      ctx.fillText(btnLbl, W * 0.5, 202);
+
+      // Secondary button: Mission Select
+      ctx.fillStyle = "#162b33";
+      ctx.fillRect(W * 0.5 - 96, 226, 192, 30);
+      ctx.strokeStyle = "#4b7b7d";
+      ctx.strokeRect(W * 0.5 - 95.5, 226.5, 191, 29);
+      ctx.fillStyle = "#b8ece6";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText("MENÚ DE MISIONES", W * 0.5, 245);
     }
   }
 
@@ -2303,7 +2664,7 @@
     }
     ctx.restore();
 
-    if (state !== "title" && state !== "intro") {
+    if (state === "playing" || state === "win" || state === "lose") {
       drawHUD();
     }
     drawOverlays();
@@ -2583,12 +2944,20 @@
     } else if (k === " " || k === "Enter") {
       e.preventDefault();
       if (state !== "playing") {
-        if (state === "intro") {
+        if (state === "splash") {
+          setGameState("title");
+        } else if (state === "title") {
+          setGameState("missions");
+        } else if (state === "missions") {
+          startMission(unlockedMission);
+        } else if (state === "intro") {
           introIdx++;
           introFade = 0;
-          if (introIdx >= INTRO_PANELS.length) startGame();
+          if (introIdx >= INTRO_PANELS.length) startMission(currentMissionIdx);
+        } else if (state === "win" && currentMissionIdx < MISSIONS.length - 1) {
+          startMission(currentMissionIdx + 1);
         } else {
-          beginIntro();
+          startMission(currentMissionIdx);
         }
       } else if (k === " " && !ctrl.fire) {
         ctrl.fire = true;
@@ -2623,7 +2992,42 @@
       ctrlLeft: ctrl.left, ctrlRight: ctrl.right, ctrlFire: ctrl.fire,
       aimStickX, aimStickY, aimStickDoubleTap, camYawPx, playerStrafe, camZ, score
     }),
-    startPlaying: () => { startGame(); render(); },
+    startPlaying: () => { startMission(0); render(); },
+    showcaseSplash: () => {
+      setGameState("splash");
+      splashTimer = 1.1;
+      render();
+    },
+    showcaseMissions: () => {
+      unlockedMission = 2;
+      setGameState("missions");
+      render();
+    },
+    showcaseMission3: () => {
+      unlockedMission = 2;
+      startMission(2);
+      biomeOverride = 0.42;
+      initScenery();
+      hp = 6;
+      ammo = 16;
+      reserve = 2;
+      dialogTimer = 0;
+      bannerTimer = 2.0;
+      sticksAwakened = 7;
+      enemies = [
+        { type: "corrupted_stick", x: pathCenter(camZ + 10.5) - 0.8, y: 0, z: camZ + 10.5, vz: 0, swayOffset: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.3 },
+        { type: "corrupted_stick", x: pathCenter(camZ + 13.5) + 0.9, y: 0, z: camZ + 13.5, vz: 0, swayOffset: 1, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.7 },
+        { type: "corrupted_stick", x: pathCenter(camZ + 16.5) - 0.1, y: 0, z: camZ + 16.5, vz: 0, swayOffset: 2, hp: 2, maxHp: 2, hitFlash: 0, anim: 1.2 },
+        { type: "awakened_stick", x: pathCenter(camZ + 8.5) + 1.55, y: 0.18, z: camZ + 8.5, awakeTimer: 2.5, cheerSide: 1, anim: 0.4 }
+      ];
+      aimX = CENTER_AIM_X - 24; aimY = CENTER_AIM_Y; gunX = aimX; gunY = aimY;
+      fireAnim = 0.11;
+      const anchor = getWeaponAnchor();
+      beams = [{ x1: anchor.baseX + 20, y1: anchor.baseY + 36, x2: aimX, y2: aimY, life: 0.10 }];
+      quipText = "¡Palito liberado y despierto! (7/16)";
+      quipTimer = 3.0;
+      render();
+    },
     showcaseBotones: () => {
       startGame();
       biomeOverride = 0.0;

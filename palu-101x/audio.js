@@ -133,6 +133,29 @@ window.PaluAudio = (() => {
   }
 
   // Special satisfying 16-bit enemy kill SFX (pop + crunch + rising arpeggio, varied per enemy)
+  // 16-bit Twisted Rabbit Studios opening jingle
+  function playStudioJingle() {
+    const c = ensure();
+    if (!c) return;
+    const t = c.currentTime;
+    const notes = [392, 523, 659, 784, 1046];
+    notes.forEach((f, i) => {
+      tone(c, "triangle", f, f * 1.005, t + i * 0.09, 0.28, 0.13, 3800);
+      tone(c, "square", f * 0.5, f * 0.5, t + i * 0.09, 0.22, 0.06, 2200);
+    });
+  }
+
+  // Warm turquoise awakening chime for freeing corrupted sticks in Mission 3
+  function playAwaken() {
+    const c = ensure();
+    if (!c) return;
+    const t = c.currentTime;
+    const notes = [523, 659, 784, 988, 1318];
+    notes.forEach((f, i) => {
+      tone(c, "triangle", f, f * 1.01, t + i * 0.042, 0.16, 0.11, 4200);
+    });
+  }
+
   function playKill(enemyType) {
     const c = ensure();
     if (!c) return;
@@ -260,6 +283,8 @@ window.PaluAudio = (() => {
     playEmptyClick,
     playReload,
     playStep,
+    playStudioJingle,
+    playAwaken,
     playHit,
     playKill,
     playDissolve,
