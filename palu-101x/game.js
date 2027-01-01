@@ -192,8 +192,19 @@
   let camBank = 0;
   let playerStrafe = 0;
   let strafeVel = 0;
+  const CENTER_AIM_X = W * 0.5;
+  const CENTER_AIM_Y = VIEW_H * 0.48;
   let fireCooldown = 0;
-  let aimTouchId = null;
+  let fireTouchId = null;
+  let fireMouseDrag = false;
+  let fireStartX = 0;
+  let fireStartY = 0;
+  let fireDragActive = false;
+  let fireDragOffsetX = 0;
+  let fireDragOffsetY = 0;
+  let lockedTarget = null;
+  let playElapsed = 0;
+  let shipEvent = { triggered: false, active: false, t: 0, duration: 26 };
   const ctrl = { left: false, right: false, up: false, down: false, fire: false };
   let stepPhase = 0;
 
@@ -234,11 +245,11 @@
   let quipText = "";
   let quipTimer = 0;
 
-  // Smooth spring-damped aim & weapon state
-  let aimX = W * 0.45;
-  let aimY = VIEW_H * 0.48;
-  let gunX = W * 0.45;
-  let gunY = VIEW_H * 0.48;
+  // Smooth spring-damped aim & weapon state (CoD Mobile centered crosshair)
+  let aimX = CENTER_AIM_X;
+  let aimY = CENTER_AIM_Y;
+  let gunX = CENTER_AIM_X;
+  let gunY = CENTER_AIM_Y;
   let gunVelX = 0;
   let gunVelY = 0;
   let fireAnim = 0;
@@ -368,6 +379,18 @@
     recoil = 0;
     faceMood = "normal";
     faceMoodTimer = 0;
+    aimX = CENTER_AIM_X;
+    aimY = CENTER_AIM_Y;
+    gunX = CENTER_AIM_X;
+    gunY = CENTER_AIM_Y;
+    lockedTarget = null;
+    fireTouchId = null;
+    fireMouseDrag = false;
+    fireDragActive = false;
+    fireDragOffsetX = 0;
+    fireDragOffsetY = 0;
+    playElapsed = 0;
+    shipEvent = { triggered: false, active: false, t: 0, duration: 26 };
     initScenery();
   }
 
@@ -588,6 +611,54 @@
     sectorCleared++;
   }
 
+  // Find closest visible enemy in front for FIRE auto-lock
+  function findLockTarget() {
+    let best = null;
+    let bestScore = Infinity;
+    for (const e of enemies) {
+      if (e.type !== "glitch" && e.type !== "observer" && e.type !== "obstacle") continue;
+      const p = project(e.x, e.y, e.z);
+      if (!p || p.dz <= 1.2 || p.dz >= 44) continue;
+      if (p.sx < 22 || p.sx > W - 22 || p.sy < 14 || p.sy > VIEW_H + 10) continue;
+
+      let tx = p.sx;
+      let ty = p.sy;
+      let bw = p.scale * 1.1;
+      let bh = p.scale * 1.3;
+      if (e.type === "glitch") {
+        ty = p.sy - p.scale * 0.56;
+        bw = p.scale * 1.2;
+        bh = p.scale * 1.55;
+      } else if (e.type === "observer") {
+        ty = p.sy;
+        bw = p.scale * 1.15;
+        bh = p.scale * 1.15;
+      } else {
+        ty = p.sy - p.scale * 0.30;
+        bw = p.scale * 1.6;
+        bh = p.scale * 0.95;
+      }
+      ty = Math.max(16, Math.min(VIEW_H - 8, ty));
+      // Priority: closest threat in front, slight preference for enemies near center
+      const centerBias = Math.abs(tx - CENTER_AIM_X) * 0.012;
+      const scoreVal = p.dz + centerBias;
+      if (scoreVal < bestScore) {
+        bestScore = scoreVal;
+        best = {
+          e,
+          tx,
+          ty,
+          bx: tx - bw * 0.5,
+          by: ty - bh * 0.5,
+          bw,
+          bh,
+          dz: p.dz
+        };
+      }
+    }
+    return best;
+  }
+
   function shootAt(tx, ty) {
     A.ensure();
 
@@ -707,6 +778,9 @@
     faceMood = "shoot";
     faceMoodTimer = 0.25;
     A.playShoot();
+    if (ammo <= 0 && reserve > 0 && !reloading) {
+      startReload();
+    }
 
     const anchor = getWeaponAnchor();
     const muzzleX = anchor.baseX + 20;
@@ -808,21 +882,68 @@
     gunX += gunVelX * dt;
     gunY += gunVelY * dt;
 
-    // Sideways strafe/dodge within the path (-2.15 .. +2.15)
+    // Sideways strafe/dodge within the path (-2.15 .. +2.15) + CoD Mobile auto-lock & FIRE fine aim
     if (state === "playing") {
+      playElapsed += dt;
+
+      // Story beat at ~1:10 (70s): Bob & Leo's spaceship flies slowly overhead in the sky (no pause)
+      if (!shipEvent.triggered && playElapsed >= 70) {
+        shipEvent.triggered = true;
+        shipEvent.active = true;
+        shipEvent.t = 0;
+        quipText = "¡La nave… Bob y Leo están ahí arriba!";
+        quipTimer = 5.5;
+        A.playClue();
+      }
+      if (shipEvent.active) {
+        shipEvent.t += dt;
+        if (shipEvent.t >= shipEvent.duration) {
+          shipEvent.active = false;
+        }
+      }
+
       const moveDir = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
       const targetStrafeVel = moveDir * 5.2;
       strafeVel += (targetStrafeVel - strafeVel) * Math.min(1, dt * 14);
       playerStrafe = Math.max(-2.15, Math.min(2.15, playerStrafe + strafeVel * dt));
 
+      // Auto-lock when FIRE is held (unless manually dragging thumb from FIRE button)
+      if (ctrl.fire && !fireDragActive) {
+        lockedTarget = findLockTarget();
+        if (lockedTarget) {
+          const snap = Math.min(1, dt * 24);
+          aimX += (lockedTarget.tx - aimX) * snap;
+          aimY += (lockedTarget.ty - aimY) * snap;
+        } else {
+          const recenter = Math.min(1, dt * 12);
+          aimX += (CENTER_AIM_X - aimX) * recenter;
+          aimY += (CENTER_AIM_Y - aimY) * recenter;
+        }
+      } else if (ctrl.fire && fireDragActive) {
+        lockedTarget = null;
+        aimX = Math.max(16, Math.min(W - 16, CENTER_AIM_X + fireDragOffsetX));
+        aimY = Math.max(16, Math.min(VIEW_H - 8, CENTER_AIM_Y + fireDragOffsetY));
+      } else {
+        lockedTarget = null;
+        const recenter = Math.min(1, dt * 12);
+        aimX += (CENTER_AIM_X - aimX) * recenter;
+        aimY += (CENTER_AIM_Y - aimY) * recenter;
+      }
+
       // Repeat fire while holding FIRE button / Space / mouse
       if (fireCooldown > 0) fireCooldown = Math.max(0, fireCooldown - dt);
       if (ctrl.fire && fireCooldown <= 0) {
         fireCooldown = 0.21;
+        // Snap onto locked target right at shot time so holding FIRE reliably hits
+        if (lockedTarget && !fireDragActive) {
+          aimX = lockedTarget.tx;
+          aimY = lockedTarget.ty;
+        }
         shootAt(aimX, aimY);
       }
     } else {
       strafeVel = 0;
+      lockedTarget = null;
     }
 
     // Gentle camera banking into curves + responsive strafe lean
@@ -878,15 +999,21 @@
 
     if (state !== "playing") return;
 
+    const reloadBtnEl = document.getElementById("btn-reload");
     if (reloading) {
       reloadTimer -= dt;
+      if (reloadBtnEl) reloadBtnEl.textContent = Math.max(0, reloadTimer).toFixed(1) + "s";
       if (reloadTimer <= 0) {
         reloading = false;
+        reloadTimer = 0;
         if (reserve > 0) {
           reserve--;
           ammo = MAX_AMMO;
         }
+        if (reloadBtnEl) reloadBtnEl.textContent = "RELOAD";
       }
+    } else if (reloadBtnEl && reloadBtnEl.textContent !== "RELOAD") {
+      reloadBtnEl.textContent = "RELOAD";
     }
 
     if (cluesSpawned < CLUE_TEXTS.length && camZ >= nextClueZ) {
@@ -1077,6 +1204,11 @@
     const gridShift = (camZ * 6) % 48;
     for (let x = -48; x < W + 48; x += 48) ctx.fillRect(Math.floor(x - gridShift), 0, 1, HORIZON);
 
+    // Story beat (~1:10): Bob & Leo's alien observers' spaceship flying slowly overhead
+    if (shipEvent.active) {
+      drawSpaceship();
+    }
+
     // Horizon silhouette: forest treeline transitioning smoothly to rolling sand dunes
     if (bt < 0.72) {
       ctx.globalAlpha = Math.max(0, 1 - bt * 1.4);
@@ -1101,6 +1233,87 @@
       }
       ctx.globalAlpha = 1;
     }
+  }
+
+  function drawSpaceship() {
+    const p = Math.max(0, Math.min(1, shipEvent.t / shipEvent.duration));
+    const sx = Math.floor(-100 + p * (W + 200));
+    const sy = Math.floor(58 - Math.sin(p * Math.PI) * 10 + Math.sin(time * 2.0) * 2.0);
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1.25, 1.25);
+    ctx.translate(-sx, -sy);
+    // Faint glowing turquoise exhaust wake behind the cruiser
+    for (let i = 1; i <= 7; i++) {
+      ctx.fillStyle = "rgba(92, 252, 232," + (0.28 - i * 0.035).toFixed(3) + ")";
+      ctx.fillRect(sx - 38 - i * 11, sy + 5 + (i % 2), 10, 2);
+      if (i <= 4) {
+        ctx.fillStyle = "rgba(218, 255, 250," + (0.22 - i * 0.045).toFixed(3) + ")";
+        ctx.fillRect(sx - 36 - i * 9, sy + 3, 7, 1);
+      }
+    }
+
+    // Soft under-hull anti-gravity turquoise glow
+    const glow = ctx.createRadialGradient(sx, sy + 11, 4, sx, sy + 11, 34);
+    glow.addColorStop(0, "rgba(77, 255, 184, 0.55)");
+    glow.addColorStop(0.55, "rgba(44, 230, 210, 0.18)");
+    glow.addColorStop(1, "rgba(44, 230, 210, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(sx - 36, sy - 6, 72, 34);
+
+    // Pixel-art alien observers' cruiser (2px crisp pixel grid)
+    // Upper glowing observation glass dome (where Bob & Leo are)
+    ctx.fillStyle = "#186b73";
+    ctx.fillRect(sx - 16, sy - 10, 32, 10);
+    ctx.fillStyle = "#36d9cc";
+    ctx.fillRect(sx - 14, sy - 12, 28, 10);
+    ctx.fillStyle = "#8fffe9";
+    ctx.fillRect(sx - 10, sy - 13, 20, 4);
+    ctx.fillStyle = "#e6fffb";
+    ctx.fillRect(sx - 8, sy - 12, 8, 2);
+
+    // Subtle tiny silhouettes of Bob (wooden stick head) & Leo inside the lit dome
+    ctx.fillStyle = "#1a2a33";
+    ctx.fillRect(sx - 6, sy - 9, 4, 6); // Bob
+    ctx.fillRect(sx + 2, sy - 8, 4, 5); // Leo
+    ctx.fillStyle = "#b87a42";
+    ctx.fillRect(sx - 5, sy - 9, 2, 3); // Bob wooden head glint
+    ctx.fillStyle = "#d9c2a3";
+    ctx.fillRect(sx + 3, sy - 8, 2, 2); // Leo glint
+
+    // Main brushed gunmetal saucer/cruiser hull
+    ctx.fillStyle = "#7b95ad";
+    ctx.fillRect(sx - 28, sy - 2, 56, 3);
+    ctx.fillStyle = "#4a5f75";
+    ctx.fillRect(sx - 38, sy + 1, 76, 5);
+    ctx.fillStyle = "#2b3948";
+    ctx.fillRect(sx - 32, sy + 6, 64, 4);
+    ctx.fillStyle = "#16202b";
+    ctx.fillRect(sx - 20, sy + 10, 40, 3);
+
+    // Rear thruster nozzle glow
+    ctx.fillStyle = "#4dffb8";
+    ctx.fillRect(sx - 40, sy + 2, 4, 3);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(sx - 39, sy + 3, 2, 1);
+
+    // Hull accent lights (blinking cyan + amber observer beacons)
+    const blink = Math.floor(time * 5) % 2 === 0;
+    ctx.fillStyle = blink ? "#4dffb8" : "#1c9c8c";
+    ctx.fillRect(sx - 24, sy + 3, 4, 2);
+    ctx.fillRect(sx - 8, sy + 3, 4, 2);
+    ctx.fillRect(sx + 8, sy + 3, 4, 2);
+    ctx.fillRect(sx + 24, sy + 3, 4, 2);
+    ctx.fillStyle = blink ? "#ffd166" : "#a37b2c";
+    ctx.fillRect(sx + 34, sy + 2, 3, 2);
+
+    // Bottom anti-gravity emitter core
+    ctx.fillStyle = "#4dffb8";
+    ctx.fillRect(sx - 10, sy + 11, 20, 2);
+    ctx.fillStyle = "#e8fff7";
+    ctx.fillRect(sx - 5, sy + 11, 10, 1);
+    ctx.restore();
   }
 
   function drawGround() {
@@ -1429,14 +1642,54 @@
 
   function drawCrosshair() {
     if (state !== "playing") return;
+
+    // Subtle 16-bit auto-lock corner brackets on targeted enemy while holding FIRE
+    if (lockedTarget && ctrl.fire && !fireDragActive) {
+      const pulse = Math.floor(Math.sin(time * 14) * 1.5);
+      const x1 = Math.floor(lockedTarget.bx) - pulse;
+      const y1 = Math.floor(lockedTarget.by) - pulse;
+      const x2 = Math.floor(lockedTarget.bx + lockedTarget.bw) + pulse;
+      const y2 = Math.floor(lockedTarget.by + lockedTarget.bh) + pulse;
+      const br = Math.max(6, Math.min(12, Math.floor(lockedTarget.bw * 0.22)));
+
+      ctx.fillStyle = "rgba(77, 255, 184, 0.92)";
+      // Top-left bracket
+      ctx.fillRect(x1, y1, br, 2);
+      ctx.fillRect(x1, y1, 2, br);
+      // Top-right bracket
+      ctx.fillRect(x2 - br, y1, br, 2);
+      ctx.fillRect(x2 - 2, y1, 2, br);
+      // Bottom-left bracket
+      ctx.fillRect(x1, y2 - 2, br, 2);
+      ctx.fillRect(x1, y2 - br, 2, br);
+      // Bottom-right bracket
+      ctx.fillRect(x2 - br, y2 - 2, br, 2);
+      ctx.fillRect(x2 - 2, y2 - br, 2, br);
+
+      ctx.font = "bold 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(7, 18, 22, 0.72)";
+      ctx.fillRect(Math.floor(lockedTarget.tx - 18), Math.max(6, y1 - 13), 36, 11);
+      ctx.fillStyle = "#5effbd";
+      ctx.fillText("LOCK", Math.floor(lockedTarget.tx), Math.max(14, y1 - 5));
+    }
+
     const cx = Math.floor(aimX);
     const cy = Math.floor(aimY);
     if (cy >= HUD_Y) return;
-    ctx.fillStyle = reloading ? "#ff9f43" : "#4dffb8";
+    const isLocked = Boolean(lockedTarget && ctrl.fire && !fireDragActive);
+    ctx.fillStyle = reloading ? "#ff9f43" : isLocked ? "#7affdf" : "#4dffb8";
     ctx.fillRect(cx - 10, cy - 1, 7, 2);
     ctx.fillRect(cx + 4, cy - 1, 7, 2);
     ctx.fillRect(cx - 1, cy - 10, 2, 7);
     ctx.fillRect(cx - 1, cy + 4, 2, 7);
+    if (isLocked) {
+      // Subtle diagonal lock ticks around crosshair
+      ctx.fillRect(cx - 7, cy - 7, 2, 2);
+      ctx.fillRect(cx + 5, cy - 7, 2, 2);
+      ctx.fillRect(cx - 7, cy + 5, 2, 2);
+      ctx.fillRect(cx + 5, cy + 5, 2, 2);
+    }
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(cx - 1, cy - 1, 2, 2);
   }
@@ -1739,8 +1992,8 @@
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "12px monospace";
       ctx.fillText("Capítulo 1: Parte de la historia de LEO", 218, 148);
-      ctx.fillText("Arrastra para apuntar · Botón FIRE dispara", 218, 168);
-      ctx.fillText("Flechas ◀ ▶ ▲ ▼ (o WASD): mover y esquivar", 218, 188);
+      ctx.fillText("Mira al centro · Mantén FIRE: auto-apunta", 218, 168);
+      ctx.fillText("Arrastra en FIRE para ajuste · ◀ ▶ ▲ ▼ mover", 218, 188);
       ctx.fillText("Recarga (3 s): botón RELOAD o [R] (19 | 2x)", 218, 208);
 
       const pulse = Math.floor(time * 3) % 2 === 0;
@@ -1831,7 +2084,7 @@
     drawOverlays();
   }
 
-  // --- INPUT HANDLING (Multi-touch iPhone + Desktop WASD/Mouse/Space) ---
+  // --- INPUT HANDLING (CoD Mobile centered crosshair + FIRE auto-lock & fine drag + D-pad + Desktop) ---
   function clientToCanvas(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     return {
@@ -1840,13 +2093,85 @@
     };
   }
 
-  canvas.addEventListener("mousemove", (e) => {
-    if (isTouchDevice) return;
-    const pt = clientToCanvas(e.clientX, e.clientY);
-    aimX = pt.x;
-    aimY = Math.min(VIEW_H - 4, pt.y);
-  });
+  // Allow tapping directly on floating pickups (ammo/clue/heart) without breaking centered crosshair
+  function tryTapPickupAt(tx, ty) {
+    const pad = isTouchDevice ? 26 : 18;
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.type !== "ammo" && e.type !== "clue" && e.type !== "heart") continue;
+      const p = project(e.x, e.y, e.z);
+      if (!p || p.dz <= 0.6 || p.dz >= 48) continue;
+      const rad = Math.max(22, p.scale * 0.72) + pad;
+      if (Math.hypot(tx - p.sx, ty - p.sy) <= rad) {
+        if (e.type === "ammo") {
+          if (reserve >= MAX_RESERVE) {
+            triggerStretchyGrab(p.sx, p.sy, S.ammoMag, "FULL");
+            quipText = "Reserva llena (FULL — máximo 2x).";
+            quipTimer = 1.8;
+          } else {
+            reserve++;
+            score += 50;
+            triggerStretchyGrab(p.sx, p.sy, S.ammoMag, "+1 CARTUCHO");
+            quipText = "¡+1 cartucho recogido! (" + ammo + " | " + reserve + "x)";
+            quipTimer = 1.9;
+            enemies.splice(i, 1);
+            if (ammo === 0 && !reloading) startReload();
+          }
+          return true;
+        }
+        if (e.type === "clue") {
+          cluesFound = Math.min(CLUE_TEXTS.length, cluesFound + 1);
+          score += 120;
+          triggerStretchyGrab(p.sx, p.sy, S.cluePage, "¡PISTA!");
+          clueCardText = CLUE_TEXTS[e.clueIdx] || CLUE_TEXTS[cluesFound - 1];
+          clueCardTimer = 4.8;
+          A.playClue();
+          enemies.splice(i, 1);
+          return true;
+        }
+        if (e.type === "heart") {
+          hp = Math.min(MAX_HP, hp + 2);
+          score += 75;
+          triggerStretchyGrab(p.sx, p.sy, S.heartFull, "+1 CORAZÓN");
+          quipText = "¡+1 corazón de madera restaurado!";
+          quipTimer = 1.8;
+          A.playHeal();
+          enemies.splice(i, 1);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
+  function triggerFirePress() {
+    ctrl.fire = true;
+    if (state === "playing") {
+      if (!fireDragActive) {
+        lockedTarget = findLockTarget();
+        if (lockedTarget) {
+          aimX = lockedTarget.tx;
+          aimY = lockedTarget.ty;
+        }
+      }
+      if (fireCooldown <= 0) {
+        fireCooldown = 0.21;
+        shootAt(aimX, aimY);
+      }
+    }
+  }
+
+  function triggerFireRelease() {
+    ctrl.fire = false;
+    fireTouchId = null;
+    fireMouseDrag = false;
+    fireDragActive = false;
+    fireDragOffsetX = 0;
+    fireDragOffsetY = 0;
+    lockedTarget = null;
+  }
+
+  // Desktop mouse: click fires (with auto-lock), right-click reloads; no drag-anywhere aim
   canvas.addEventListener("mousedown", (e) => {
     if (isTouchDevice) return;
     if (e.button === 2) {
@@ -1858,25 +2183,24 @@
       shootAt(pt.x, pt.y);
       return;
     }
-    // Check HUD Reload or Mute button first
     if (pt.y >= HUD_Y || (pt.x >= MUTE_BTN.x && pt.y <= MUTE_BTN.y + MUTE_BTN.h)) {
       shootAt(pt.x, pt.y);
       return;
     }
-    aimX = pt.x;
-    aimY = Math.min(VIEW_H - 4, pt.y);
-    ctrl.fire = true;
-    fireCooldown = 0.21;
-    shootAt(aimX, aimY);
+    if (tryTapPickupAt(pt.x, pt.y)) return;
+    triggerFirePress();
   });
 
   window.addEventListener("mouseup", () => {
-    ctrl.fire = false;
+    if (ctrl.fire || fireMouseDrag) {
+      document.getElementById("btn-fire")?.classList.remove("active");
+      triggerFireRelease();
+    }
   });
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  // Touch on canvas: drag to AIM crosshair & gun (separate FIRE button shoots!)
+  // Touch on canvas: NO drag-to-aim! Only advances title/intro/end screens, mute/HUD reload, or grabs tapped pickups
   canvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
     isTouchDevice = true;
@@ -1887,7 +2211,6 @@
         shootAt(pt.x, pt.y);
         return;
       }
-      // Mute or HUD Reload tap
       if (
         (pt.x >= MUTE_BTN.x && pt.x <= MUTE_BTN.x + MUTE_BTN.w && pt.y >= MUTE_BTN.y && pt.y <= MUTE_BTN.y + MUTE_BTN.h) ||
         (pt.x >= RELOAD_BTN.x - 6 && pt.x <= RELOAD_BTN.x + RELOAD_BTN.w + 6 && pt.y >= RELOAD_BTN.y - 6 && pt.y <= RELOAD_BTN.y + RELOAD_BTN.h + 6)
@@ -1895,35 +2218,15 @@
         shootAt(pt.x, pt.y);
         continue;
       }
-      if (aimTouchId === null) {
-        aimTouchId = t.identifier;
-        aimX = pt.x;
-        aimY = Math.min(VIEW_H - 6, pt.y);
-      }
+      tryTapPickupAt(pt.x, pt.y);
     }
   }, { passive: false });
 
   canvas.addEventListener("touchmove", (e) => {
     e.preventDefault();
-    if (state !== "playing") return;
-    for (const t of e.changedTouches) {
-      if (t.identifier === aimTouchId) {
-        const pt = clientToCanvas(t.clientX, t.clientY);
-        aimX = pt.x;
-        aimY = Math.min(VIEW_H - 6, pt.y);
-      }
-    }
   }, { passive: false });
 
-  function releaseAimTouch(e) {
-    for (const t of e.changedTouches) {
-      if (t.identifier === aimTouchId) aimTouchId = null;
-    }
-  }
-  canvas.addEventListener("touchend", releaseAimTouch, { passive: false });
-  canvas.addEventListener("touchcancel", releaseAimTouch, { passive: false });
-
-  // Bind multi-touch HTML thumb buttons (arrows + FIRE + RELOAD)
+  // Bind multi-touch HTML thumb buttons (arrows + RELOAD)
   function bindHoldButton(id, onDown, onUp) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1952,16 +2255,88 @@
   bindHoldButton("btn-right", () => { ctrl.right = true; }, () => { ctrl.right = false; });
   bindHoldButton("btn-up",    () => { ctrl.up = true; },    () => { ctrl.up = false; });
   bindHoldButton("btn-down",  () => { ctrl.down = true; },  () => { ctrl.down = false; });
-  bindHoldButton("btn-fire",  () => {
-    ctrl.fire = true;
-    if (state === "playing") {
-      fireCooldown = 0.21;
-      shootAt(aimX, aimY);
-    }
-  }, () => { ctrl.fire = false; });
   bindHoldButton("btn-reload", () => { startReload(); }, null);
 
-  // Desktop keyboard controls (WASD / Arrow keys, Space to fire, R to reload)
+  // Special FIRE button: hold for auto-lock repeat fire, OR drag thumb starting on FIRE for manual fine aim!
+  const fireBtn = document.getElementById("btn-fire");
+  if (fireBtn) {
+    fireBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      isTouchDevice = true;
+      A.ensure();
+      const t = e.changedTouches[0];
+      if (!t) return;
+      fireTouchId = t.identifier;
+      fireStartX = t.clientX;
+      fireStartY = t.clientY;
+      fireDragActive = false;
+      fireDragOffsetX = 0;
+      fireDragOffsetY = 0;
+      fireBtn.classList.add("active");
+      triggerFirePress();
+    }, { passive: false });
+
+    const onFireTouchMove = (e) => {
+      if (fireTouchId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === fireTouchId) {
+          e.preventDefault();
+          const dx = t.clientX - fireStartX;
+          const dy = t.clientY - fireStartY;
+          if (!fireDragActive && Math.hypot(dx, dy) > 8) {
+            fireDragActive = true;
+          }
+          if (fireDragActive) {
+            fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 2.1));
+            fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.9));
+          }
+        }
+      }
+    };
+
+    const onFireTouchEnd = (e) => {
+      if (fireTouchId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === fireTouchId) {
+          e.preventDefault();
+          fireBtn.classList.remove("active");
+          triggerFireRelease();
+        }
+      }
+    };
+
+    window.addEventListener("touchmove", onFireTouchMove, { passive: false });
+    window.addEventListener("touchend", onFireTouchEnd, { passive: false });
+    window.addEventListener("touchcancel", onFireTouchEnd, { passive: false });
+
+    fireBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      A.ensure();
+      fireMouseDrag = true;
+      fireStartX = e.clientX;
+      fireStartY = e.clientY;
+      fireDragActive = false;
+      fireDragOffsetX = 0;
+      fireDragOffsetY = 0;
+      fireBtn.classList.add("active");
+      triggerFirePress();
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!fireMouseDrag) return;
+      const dx = e.clientX - fireStartX;
+      const dy = e.clientY - fireStartY;
+      if (!fireDragActive && Math.hypot(dx, dy) > 8) fireDragActive = true;
+      if (fireDragActive) {
+        fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 2.1));
+        fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.9));
+      }
+    });
+  }
+
+  // Desktop keyboard controls (WASD / Arrow keys, Space to fire with auto-lock, R to reload)
   window.addEventListener("keydown", (e) => {
     const k = e.key;
     if (k === "r" || k === "R") {
@@ -1985,9 +2360,7 @@
           beginIntro();
         }
       } else if (k === " " && !ctrl.fire) {
-        ctrl.fire = true;
-        fireCooldown = 0.21;
-        shootAt(aimX, aimY);
+        triggerFirePress();
       }
     }
   });
@@ -1998,7 +2371,7 @@
     else if (k === "ArrowRight" || k === "d" || k === "D") ctrl.right = false;
     else if (k === "ArrowUp" || k === "w" || k === "W") ctrl.up = false;
     else if (k === "ArrowDown" || k === "s" || k === "S") ctrl.down = false;
-    else if (k === " ") ctrl.fire = false;
+    else if (k === " ") triggerFireRelease();
   });
 
   const rotatePrompt = document.getElementById("rotate-prompt");
@@ -2011,55 +2384,96 @@
 
   // Headless verification & screenshot showcase helpers
   window.__paluDebug = {
-    getState: () => ({ state, introIdx, hp, ammo, reserve, cluesFound, score, sectorIdx, playerStrafe, camZ, biomeT: getBiomeT() }),
-    showIntro: (idx = 0) => {
-      setGameState("intro");
-      introIdx = idx;
-      introFade = 1;
+    getState: () => ({
+      state, introIdx, hp, ammo, reserve, reloading, reloadTimer,
+      cluesFound, score, sectorIdx, playerStrafe, camZ, playElapsed,
+      locked: Boolean(lockedTarget), shipActive: shipEvent.active, biomeT: getBiomeT()
+    }),
+    startPlaying: () => { startGame(); render(); },
+    fastForwardToShip: () => {
+      playElapsed = 70.1;
+      update(0.05);
       render();
     },
-    showcaseControls: () => {
+    testHoldFireKill: () => {
+      startGame();
+      enemies = [
+        { type: "glitch", x: pathCenter(camZ + 11) + 0.7, y: 0, z: camZ + 11, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0 }
+      ];
+      triggerFirePress();
+      for (let i = 0; i < 30; i++) update(0.05);
+      triggerFireRelease();
+      return { remainingEnemies: enemies.length, score, ammo, shotsHit };
+    },
+    testReloadTimers: () => {
+      startGame();
+      // 1. Test manual RELOAD button
+      ammo = 5;
+      startReload();
+      const manualDuration = reloadTimer;
+      // Complete manual reload
+      for (let i = 0; i < 65; i++) update(0.05);
+      const afterManual = { reloading, ammo, reserve };
+      // 2. Test auto-reload on empty (fire last bullet)
+      ammo = 1;
+      shootAt(CENTER_AIM_X, CENTER_AIM_Y);
+      const autoDuration = reloadTimer;
+      return { manualDuration, afterManual, autoTriggered: reloading, autoDuration };
+    },
+    showcaseAutoLock: () => {
       startGame();
       biomeOverride = 0.0;
       initScenery();
       hp = 6;
-      ammo = 17;
+      ammo = 16;
       reserve = 2;
       dialogTimer = 0;
-      playerStrafe = 0;
       enemies = [
-        { type: "glitch", x: pathCenter(camZ + 13) - 0.6, y: 0, z: camZ + 13, vz: -1.1, hp: 2, maxHp: 2, hitFlash: 0, anim: 0 },
-        { type: "observer", x: pathCenter(camZ + 17) + 1.5, y: 1.9, z: camZ + 17, hoverZ: 17, baseX: 1.5, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 0.4, charging: true, anim: 0 }
+        { type: "glitch", x: pathCenter(camZ + 11.5) + 0.65, y: 0, z: camZ + 11.5, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.3 },
+        { type: "observer", x: pathCenter(camZ + 18) - 1.3, y: 1.9, z: camZ + 18, hoverZ: 18, baseX: -1.3, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.2, charging: false, anim: 0 }
       ];
-      aimX = W * 0.46; aimY = VIEW_H * 0.47; gunX = aimX; gunY = aimY;
-      quipText = "Arrastra para apuntar · FIRE para disparar · ◀ ▶ para esquivar";
-      quipTimer = 2.0;
+      ctrl.fire = true;
+      fireDragActive = false;
+      lockedTarget = findLockTarget();
+      if (lockedTarget) {
+        aimX = lockedTarget.tx;
+        aimY = lockedTarget.ty;
+        gunX = aimX;
+        gunY = aimY;
+      }
+      fireAnim = 0.12;
+      recoil = 0.35;
+      const anchor = getWeaponAnchor();
+      beams = [{ x1: anchor.baseX + 20, y1: anchor.baseY + 36, x2: aimX, y2: aimY, life: 0.11 }];
+      spawnDissolve(aimX, aimY, 18, ["#4dffb8", "#2ce6d2", "#ffffff"], 12);
+      quipText = "Auto-apuntado · Mantén FIRE (arrastra para ajuste)";
+      quipTimer = 3.0;
+      document.getElementById("btn-fire")?.classList.add("active");
       render();
     },
-    showcaseDodge: () => {
+    showcaseShip: () => {
       startGame();
-      biomeOverride = 0.35;
+      biomeOverride = 0.0;
       initScenery();
-      hp = 5;
-      ammo = 15;
+      hp = 6;
+      ammo = 18;
       reserve = 2;
       dialogTimer = 0;
-      // Stick Bob strafing hard LEFT while a glowing purple orb whizzes past on the right!
-      playerStrafe = -1.65;
-      strafeVel = -4.5;
-      camBank = 0.036;
-      const orbZ = camZ + 5.2;
-      orbs = [
-        { x: pathCenter(orbZ) + 0.85, y: 1.0, z: orbZ, targetX: pathCenter(camZ) + 0.85, speed: 3.6, anim: 0 }
-      ];
+      bannerTimer = 0;
+      playElapsed = 82.0;
+      shipEvent = { triggered: true, active: true, t: 13.0, duration: 26 };
       enemies = [
-        { type: "observer", x: pathCenter(camZ + 15) + 1.1, y: 1.9, z: camZ + 15, hoverZ: 15, baseX: 1.1, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.5, charging: false, anim: 0 },
-        { type: "glitch", x: pathCenter(camZ + 12) + 0.9, y: 0, z: camZ + 12, vz: -1.1, hp: 2, maxHp: 2, hitFlash: 0, anim: 0 }
+        { type: "glitch", x: pathCenter(camZ + 16) + 0.5, y: 0, z: camZ + 16, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.2 }
       ];
-      aimX = W * 0.58; aimY = VIEW_H * 0.44; gunX = aimX; gunY = aimY;
-      quipText = "¡Orbe esquivado!";
-      quipTimer = 2.0;
-      document.getElementById("btn-left")?.classList.add("active");
+      aimX = CENTER_AIM_X;
+      aimY = CENTER_AIM_Y;
+      gunX = aimX;
+      gunY = aimY;
+      lockedTarget = null;
+      ctrl.fire = false;
+      document.getElementById("btn-fire")?.classList.remove("active");
+      quipText = "¡La nave… Bob y Leo están ahí arriba!";
+      quipTimer = 5.5;
       render();
     }
   };
