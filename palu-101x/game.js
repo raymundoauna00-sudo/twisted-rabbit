@@ -22,6 +22,47 @@
   const S = window.PaluSprites;
   const A = window.PaluAudio;
 
+  // Procedural 16-bit pixel-art power-up sprites (shield, speed boost, rapid fire)
+  function makePixelSprite(w, h, fn) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    fn(g, w, h);
+    return c;
+  }
+  const PWR_SPRITES = {
+    shield: makePixelSprite(20, 20, (g) => {
+      // Glowing turquoise hexagonal energy shield
+      g.fillStyle = "#0e545c"; g.fillRect(4, 2, 12, 16); g.fillRect(2, 5, 16, 10);
+      g.fillStyle = "#2ce6d2"; g.fillRect(5, 3, 10, 14); g.fillRect(3, 6, 14, 8);
+      g.fillStyle = "#9effeb"; g.fillRect(6, 4, 8, 5); g.fillRect(4, 7, 3, 4);
+      g.fillStyle = "#ffffff"; g.fillRect(7, 5, 4, 2);
+      g.fillStyle = "#0b3b42"; g.fillRect(7, 9, 6, 5);
+      g.fillStyle = "#4dffb8"; g.fillRect(8, 10, 4, 3);
+    }),
+    speed: makePixelSprite(20, 20, (g) => {
+      // Golden-cyan lightning speed chevron
+      g.fillStyle = "#162d36"; g.fillRect(2, 2, 16, 16);
+      g.fillStyle = "#2ce6d2"; g.fillRect(3, 3, 14, 14);
+      g.fillStyle = "#0f242c"; g.fillRect(4, 4, 12, 12);
+      g.fillStyle = "#ffd166";
+      g.fillRect(10, 4, 4, 3); g.fillRect(8, 7, 5, 3); g.fillRect(6, 10, 8, 2);
+      g.fillRect(8, 12, 4, 3); g.fillRect(7, 15, 3, 2);
+      g.fillStyle = "#fff7cc"; g.fillRect(10, 5, 2, 2); g.fillRect(8, 10, 3, 1);
+    }),
+    rapid: makePixelSprite(20, 20, (g) => {
+      // Neon twin plasma rapid-fire badge
+      g.fillStyle = "#2a1236"; g.fillRect(2, 2, 16, 16);
+      g.fillStyle = "#e066ff"; g.fillRect(3, 3, 14, 14);
+      g.fillStyle = "#1b0d26"; g.fillRect(4, 4, 12, 12);
+      g.fillStyle = "#4dffb8";
+      g.fillRect(5, 6, 10, 3); g.fillRect(5, 11, 10, 3);
+      g.fillStyle = "#ffffff";
+      g.fillRect(12, 6, 3, 2); g.fillRect(12, 11, 3, 2);
+    })
+  };
+
   // Fast 32-bit ground floor-casting buffer (640 x (H - HORIZON))
   const groundH = H - HORIZON;
   const groundImg = ctx.createImageData(W, groundH);
@@ -195,13 +236,19 @@
   const CENTER_AIM_X = W * 0.5;
   const CENTER_AIM_Y = VIEW_H * 0.48;
   let fireCooldown = 0;
-  let fireTouchId = null;
-  let fireMouseDrag = false;
-  let fireStartX = 0;
-  let fireStartY = 0;
-  let fireDragActive = false;
-  let fireDragOffsetX = 0;
-  let fireDragOffsetY = 0;
+  let moveTouchId = null;
+  let joyMoveX = 0; // -1..1 left/right strafe
+  let joyMoveY = 0; // -1..1 back/forward over auto-walk
+  let aimStickTouchId = null;
+  let aimStickX = 0; // -1..1 right stick look X
+  let aimStickY = 0; // -1..1 right stick look Y
+  let lastFireTapTs = 0;
+  let camYawPx = 0; // smooth camera horizontal look (-110..+110 px)
+  let crouching = false;
+  let crouchLerp = 0; // 0 = standing, 1 = crouched low under high orbs
+  let shieldTimer = 0;
+  let speedTimer = 0;
+  let rapidTimer = 0;
   let lockedTarget = null;
   let playElapsed = 0;
   let shipEvent = { triggered: false, active: false, t: 0, duration: 26 };
@@ -384,13 +431,22 @@
     gunX = CENTER_AIM_X;
     gunY = CENTER_AIM_Y;
     lockedTarget = null;
-    fireTouchId = null;
-    fireMouseDrag = false;
-    fireDragActive = false;
-    fireDragOffsetX = 0;
-    fireDragOffsetY = 0;
+    moveTouchId = null;
+    joyMoveX = 0;
+    joyMoveY = 0;
+    aimStickTouchId = null;
+    aimStickX = 0;
+    aimStickY = 0;
+    camYawPx = 0;
+    crouching = false;
+    crouchLerp = 0;
+    shieldTimer = 0;
+    speedTimer = 0;
+    rapidTimer = 0;
     playElapsed = 0;
     shipEvent = { triggered: false, active: false, t: 0, duration: 26 };
+    document.getElementById("btn-crouch")?.classList.remove("active");
+    document.getElementById("joy-aim")?.classList.remove("firing", "aiming");
     initScenery();
   }
 
@@ -427,12 +483,16 @@
     const pc = pathCenter(z);
     const r = Math.random();
 
-    if (hp <= MAX_HP - 2 && Math.random() < 0.14 && !enemies.some(e => e.type === "heart")) {
+    // Balanced power-up spawns along the path (heart, shield, speed, rapid-fire)
+    const hasPowerup = enemies.some(e => e.type === "heart" || e.type === "shield" || e.type === "speed" || e.type === "rapid");
+    if (!hasPowerup && Math.random() < 0.28) {
+      const pool = hp <= MAX_HP - 2 ? ["heart", "heart", "shield", "speed", "rapid"] : ["shield", "speed", "rapid", "heart"];
+      const pType = pool[Math.floor(Math.random() * pool.length)];
       enemies.push({
-        type: "heart",
-        x: pc + (Math.random() - 0.5) * 2.8,
-        y: 0.9,
-        z: camZ + 35,
+        type: pType,
+        x: pc + (Math.random() - 0.5) * 2.4,
+        y: 0.78,
+        z: camZ + 34,
         hp: 1,
         maxHp: 1,
         hitFlash: 0,
@@ -502,16 +562,21 @@
     nextClueZ = camZ + 52;
   }
 
+  function getEffectiveCamH() {
+    return CAM_H * (1 - crouchLerp * 0.58);
+  }
+
   function project(wx, wy, wz) {
     const dz = wz - camZ;
     if (dz <= 0.6) return null;
     const camX = pathCenter(camZ) + playerStrafe;
     const focal = 296; // Scaled cleanly for 640x360
     const scale = focal / dz;
-    const bobX = Math.cos(stepPhase * 0.5) * 2.6;
-    const bobY = Math.sin(stepPhase) * 3.0;
-    const sx = W * 0.5 + (wx - camX) * scale + bobX;
-    const sy = HORIZON + (CAM_H - wy) * scale + bobY;
+    const bobX = Math.cos(stepPhase * 0.5) * (2.6 * (1 - crouchLerp * 0.5));
+    const bobY = Math.sin(stepPhase) * (3.0 * (1 - crouchLerp * 0.5));
+    const curCamH = getEffectiveCamH();
+    const sx = W * 0.5 + (wx - camX) * scale + bobX - camYawPx;
+    const sy = HORIZON + (curCamH - wy) * scale + bobY;
     return { sx, sy, scale, dz };
   }
 
@@ -532,6 +597,14 @@
 
   function damagePlayer(reason) {
     if (invulnTimer > 0 || state !== "playing") return;
+    if (shieldTimer > 0) {
+      invulnTimer = 0.65;
+      shakeTimer = 0.14;
+      quipText = "¡Escudo turquesa absorbió el impacto!";
+      quipTimer = 1.6;
+      A.playHit();
+      return;
+    }
     hp = Math.max(0, hp - 1);
     hurtFlash = 0.52;
     invulnTimer = 0.85;
@@ -566,7 +639,7 @@
     }
     // 128x96 weapon sprite rendered crisply at 1.65x (211x158) in 640x360!
     const baseX = W * 0.5 + 24 + normX * 72 + bobX;
-    const baseY = VIEW_H - 142 + normY * 22 + bobY + recoil * 16 + reloadDip;
+    const baseY = VIEW_H - 142 + normY * 22 + bobY + recoil * 16 + reloadDip + crouchLerp * 18;
     return { baseX, baseY, normX };
   }
 
@@ -611,15 +684,86 @@
     sectorCleared++;
   }
 
-  // Find closest visible enemy in front for FIRE auto-lock
-  function findLockTarget() {
+  function collectPickup(e, sx, sy) {
+    const idx = enemies.indexOf(e);
+    if (e.type === "ammo") {
+      if (reserve >= MAX_RESERVE) {
+        triggerStretchyGrab(sx, sy, S.ammoMag, "FULL");
+        quipText = "Reserva llena (FULL — máximo 2x).";
+        quipTimer = 1.8;
+      } else {
+        reserve++;
+        score += 50;
+        triggerStretchyGrab(sx, sy, S.ammoMag, "+1 CARTUCHO");
+        quipText = "¡+1 cartucho recogido! (" + ammo + " | " + reserve + "x)";
+        quipTimer = 1.9;
+        if (idx >= 0) enemies.splice(idx, 1);
+        if (ammo === 0 && !reloading) startReload();
+      }
+      return true;
+    }
+    if (e.type === "clue") {
+      cluesFound = Math.min(CLUE_TEXTS.length, cluesFound + 1);
+      score += 120;
+      triggerStretchyGrab(sx, sy, S.cluePage, "¡PISTA!");
+      clueCardText = CLUE_TEXTS[e.clueIdx] || CLUE_TEXTS[cluesFound - 1];
+      clueCardTimer = 4.8;
+      A.playClue();
+      if (idx >= 0) enemies.splice(idx, 1);
+      return true;
+    }
+    if (e.type === "heart") {
+      hp = Math.min(MAX_HP, hp + 2);
+      score += 75;
+      triggerStretchyGrab(sx, sy, S.heartFull, "+1 CORAZÓN");
+      quipText = "¡+1 corazón de madera restaurado!";
+      quipTimer = 1.9;
+      A.playHeal();
+      if (idx >= 0) enemies.splice(idx, 1);
+      return true;
+    }
+    if (e.type === "shield") {
+      shieldTimer = 8.0;
+      score += 90;
+      triggerStretchyGrab(sx, sy, PWR_SPRITES.shield, "¡ESCUDO!");
+      quipText = "¡Escudo turquesa activo (8 s)!";
+      quipTimer = 2.0;
+      A.playHeal();
+      if (idx >= 0) enemies.splice(idx, 1);
+      return true;
+    }
+    if (e.type === "speed") {
+      speedTimer = 7.0;
+      score += 80;
+      triggerStretchyGrab(sx, sy, PWR_SPRITES.speed, "¡VELOCIDAD!");
+      quipText = "¡Impulso de velocidad para esquivar (7 s)!";
+      quipTimer = 2.0;
+      A.playClue();
+      if (idx >= 0) enemies.splice(idx, 1);
+      return true;
+    }
+    if (e.type === "rapid") {
+      rapidTimer = 7.0;
+      score += 85;
+      triggerStretchyGrab(sx, sy, PWR_SPRITES.rapid, "¡FUEGO RÁPIDO!");
+      quipText = "¡Fuego rápido activado (7 s)!";
+      quipTimer = 2.0;
+      A.playClue();
+      if (idx >= 0) enemies.splice(idx, 1);
+      return true;
+    }
+    return false;
+  }
+
+  // Partial auto-lock (gentle aim assist): finds visible enemy near current crosshair
+  function findAimAssistTarget(maxRadius) {
     let best = null;
-    let bestScore = Infinity;
+    let bestDist = maxRadius;
     for (const e of enemies) {
       if (e.type !== "glitch" && e.type !== "observer" && e.type !== "obstacle") continue;
       const p = project(e.x, e.y, e.z);
       if (!p || p.dz <= 1.2 || p.dz >= 44) continue;
-      if (p.sx < 22 || p.sx > W - 22 || p.sy < 14 || p.sy > VIEW_H + 10) continue;
+      if (p.sx < 20 || p.sx > W - 20 || p.sy < 14 || p.sy > VIEW_H + 10) continue;
 
       let tx = p.sx;
       let ty = p.sy;
@@ -639,15 +783,14 @@
         bh = p.scale * 0.95;
       }
       ty = Math.max(16, Math.min(VIEW_H - 8, ty));
-      // Priority: closest threat in front, slight preference for enemies near center
-      const centerBias = Math.abs(tx - CENTER_AIM_X) * 0.012;
-      const scoreVal = p.dz + centerBias;
-      if (scoreVal < bestScore) {
-        bestScore = scoreVal;
+      const d = Math.hypot(tx - aimX, ty - aimY);
+      if (d < bestDist) {
+        bestDist = d;
         best = {
           e,
           tx,
           ty,
+          dist: d,
           bx: tx - bw * 0.5,
           by: ty - bh * 0.5,
           bw,
@@ -707,9 +850,9 @@
 
     const pad = isTouchDevice ? 24 : 15;
 
-    // FIRST: Check tappable pickups (ammo magazine, notebook clue, wooden heart)
+    // FIRST: Check tappable pickups (ammo, clue, heart, shield, speed, rapid)
     const pickups = enemies
-      .filter(e => e.type === "ammo" || e.type === "clue" || e.type === "heart")
+      .filter(e => e.type === "ammo" || e.type === "clue" || e.type === "heart" || e.type === "shield" || e.type === "speed" || e.type === "rapid")
       .map(e => ({ e, p: project(e.x, e.y, e.z) }))
       .filter(it => it.p && it.p.dz > 1.0 && it.p.dz < 52)
       .sort((a, b) => a.p.dz - b.p.dz);
@@ -718,42 +861,8 @@
       const { e, p } = item;
       const rad = Math.max(24, p.scale * 0.72) + pad;
       if (Math.hypot(tx - p.sx, ty - p.sy) <= rad) {
-        if (e.type === "ammo") {
-          if (reserve >= MAX_RESERVE) {
-            triggerStretchyGrab(p.sx, p.sy, S.ammoMag, "FULL");
-            quipText = "Reserva llena (FULL — máximo 2x).";
-            quipTimer = 1.8;
-          } else {
-            reserve++;
-            score += 50;
-            triggerStretchyGrab(p.sx, p.sy, S.ammoMag, "+1 CARTUCHO");
-            quipText = "¡+1 cartucho recogido! (" + ammo + " | " + reserve + "x)";
-            quipTimer = 1.9;
-            enemies.splice(enemies.indexOf(e), 1);
-            if (ammo === 0 && !reloading) startReload();
-          }
-          return;
-        }
-        if (e.type === "clue") {
-          cluesFound = Math.min(CLUE_TEXTS.length, cluesFound + 1);
-          score += 120;
-          triggerStretchyGrab(p.sx, p.sy, S.cluePage, "¡PISTA!");
-          clueCardText = CLUE_TEXTS[e.clueIdx] || CLUE_TEXTS[cluesFound - 1];
-          clueCardTimer = 4.8;
-          A.playClue();
-          enemies.splice(enemies.indexOf(e), 1);
-          return;
-        }
-        if (e.type === "heart") {
-          hp = Math.min(MAX_HP, hp + 2);
-          score += 75;
-          triggerStretchyGrab(p.sx, p.sy, S.heartFull, "+1 CORAZÓN");
-          quipText = "¡+1 corazón de madera restaurado!";
-          quipTimer = 1.8;
-          A.playHeal();
-          enemies.splice(enemies.indexOf(e), 1);
-          return;
-        }
+        collectPickup(e, p.sx, p.sy);
+        return;
       }
     }
 
@@ -882,9 +991,16 @@
     gunX += gunVelX * dt;
     gunY += gunVelY * dt;
 
-    // Sideways strafe/dodge within the path (-2.15 .. +2.15) + CoD Mobile auto-lock & FIRE fine aim
+    // Twin-stick movement, camera yaw, crouch, power-up timers & partial aim assist
     if (state === "playing") {
       playElapsed += dt;
+      if (shieldTimer > 0) shieldTimer = Math.max(0, shieldTimer - dt);
+      if (speedTimer > 0) speedTimer = Math.max(0, speedTimer - dt);
+      if (rapidTimer > 0) rapidTimer = Math.max(0, rapidTimer - dt);
+
+      // Smooth crouch transition
+      const targetCrouch = crouching ? 1 : 0;
+      crouchLerp += (targetCrouch - crouchLerp) * Math.min(1, dt * 13);
 
       // Story beat at ~1:10 (70s): Bob & Leo's spaceship flies slowly overhead in the sky (no pause)
       if (!shipEvent.triggered && playElapsed >= 70) {
@@ -902,44 +1018,48 @@
         }
       }
 
-      const moveDir = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
-      const targetStrafeVel = moveDir * 5.2;
+      // LEFT analog joystick + keyboard WASD/arrows strafe
+      const speedMult = speedTimer > 0 ? 1.55 : 1.0;
+      const keyDirX = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
+      const moveX = Math.max(-1, Math.min(1, keyDirX + joyMoveX));
+      const targetStrafeVel = moveX * 5.4 * speedMult;
       strafeVel += (targetStrafeVel - strafeVel) * Math.min(1, dt * 14);
       playerStrafe = Math.max(-2.15, Math.min(2.15, playerStrafe + strafeVel * dt));
 
-      // Auto-lock when FIRE is held; small thumb drag on/around FIRE smoothly nudges aim!
-      if (ctrl.fire) {
-        const dragMag = Math.hypot(fireDragOffsetX, fireDragOffsetY);
-        const manualOverride = fireDragActive && dragMag > 38;
-        lockedTarget = manualOverride ? null : findLockTarget();
-        const baseX = lockedTarget ? lockedTarget.tx : CENTER_AIM_X;
-        const baseY = lockedTarget ? lockedTarget.ty : CENTER_AIM_Y;
-        const targetX = Math.max(16, Math.min(W - 16, baseX + (fireDragActive ? fireDragOffsetX : 0)));
-        const targetY = Math.max(16, Math.min(VIEW_H - 8, baseY + (fireDragActive ? fireDragOffsetY : 0)));
-        const snap = Math.min(1, dt * 24);
-        aimX += (targetX - aimX) * snap;
-        aimY += (targetY - aimY) * snap;
-      } else {
-        lockedTarget = null;
-        const recenter = Math.min(1, dt * 12);
-        aimX += (CENTER_AIM_X - aimX) * recenter;
-        aimY += (CENTER_AIM_Y - aimY) * recenter;
+      // RIGHT joystick: look around (camera yaw + crosshair pitch/aim)
+      if (aimStickTouchId !== null) {
+        // Gentle aim-slowdown when passing over an assisted enemy
+        const slow = lockedTarget ? 0.65 : 1.0;
+        camYawPx = Math.max(-115, Math.min(115, camYawPx + aimStickX * 190 * slow * dt));
+        aimX = Math.max(24, Math.min(W - 24, CENTER_AIM_X + aimStickX * 115));
+        aimY = Math.max(24, Math.min(VIEW_H - 14, CENTER_AIM_Y + aimStickY * 95));
+      } else if (isTouchDevice) {
+        // Smoothly ease camera yaw & crosshair back toward center when right thumb lifts
+        camYawPx += (0 - camYawPx) * Math.min(1, dt * 4.5);
+        aimX += (CENTER_AIM_X - aimX) * Math.min(1, dt * 6.5);
+        aimY += (CENTER_AIM_Y - aimY) * Math.min(1, dt * 6.5);
       }
 
-      // Repeat fire while holding FIRE button / Space / mouse
+      // Partial auto-lock (gentle magnetism when crosshair is near an enemy — player stays in control!)
+      lockedTarget = findAimAssistTarget(94);
+      if (lockedTarget) {
+        const pullRate = ctrl.fire ? 6.8 : 3.8;
+        const pull = Math.min(1, dt * pullRate);
+        aimX += (lockedTarget.tx - aimX) * pull;
+        aimY += (lockedTarget.ty - aimY) * pull;
+      }
+
+      // Repeat fire while double-tap holding FIRE joystick / clicking / Space
+      const curFireRate = rapidTimer > 0 ? 0.105 : 0.21;
       if (fireCooldown > 0) fireCooldown = Math.max(0, fireCooldown - dt);
       if (ctrl.fire && fireCooldown <= 0) {
-        fireCooldown = 0.21;
-        // Snap onto locked target right at shot time so holding FIRE reliably hits
-        if (lockedTarget && !fireDragActive) {
-          aimX = lockedTarget.tx;
-          aimY = lockedTarget.ty;
-        }
+        fireCooldown = curFireRate;
         shootAt(aimX, aimY);
       }
     } else {
       strafeVel = 0;
       lockedTarget = null;
+      crouchLerp = 0;
     }
 
     // Gentle camera banking into curves + responsive strafe lean
@@ -951,8 +1071,12 @@
     const baseWalk = state === "playing" ? SECTORS[sectorIdx].speed : 2.8;
     let walkSpeed = baseWalk;
     if (state === "playing") {
-      if (ctrl.up && !ctrl.down) walkSpeed = baseWalk * 1.65;
-      else if (ctrl.down && !ctrl.up) walkSpeed = -baseWalk * 0.72;
+      const speedMult = speedTimer > 0 ? 1.35 : 1.0;
+      const keyDirY = (ctrl.up ? 1 : 0) - (ctrl.down ? 1 : 0);
+      const moveY = Math.max(-1, Math.min(1, keyDirY + joyMoveY));
+      if (moveY > 0.12) walkSpeed = baseWalk * (1 + moveY * 0.72) * speedMult;
+      else if (moveY < -0.12) walkSpeed = baseWalk * (1 + moveY * 1.72); // slows down, stops, then steps back
+      else walkSpeed = baseWalk * (speedTimer > 0 ? 1.2 : 1.0);
     }
     camZ = Math.max(0, camZ + walkSpeed * dt);
 
@@ -1072,11 +1196,14 @@
         if (e.shootTimer <= 0) {
           e.shootTimer = Math.max(1.8, 2.65 - sectorIdx * 0.25) + Math.random() * 0.5;
           e.charging = false;
+          const isHighOrb = Math.random() < 0.65;
           orbs.push({
             x: e.x,
             y: e.y,
             z: e.z - 0.5,
             targetX: pathCenter(camZ) + playerStrafe,
+            targetY: isHighOrb ? 0.92 : 0.46,
+            high: isHighOrb,
             speed: 3.6 + sectorIdx * 0.45,
             anim: 0
           });
@@ -1096,6 +1223,15 @@
         }
       } else {
         e.y = (e.type === "clue" ? 0.5 : 0.75) + Math.sin(time * 3.8 + e.bob) * 0.16;
+        // Collect power-ups / pickups by walking right into them along the path!
+        if (e.z <= camZ + 2.3) {
+          const curCamX = pathCenter(camZ) + playerStrafe;
+          if (Math.abs(e.x - curCamX) < 1.35) {
+            const p = project(e.x, e.y, e.z) || { sx: W * 0.5, sy: VIEW_H * 0.6 };
+            collectPickup(e, p.sx, p.sy);
+            continue;
+          }
+        }
         if (e.z <= camZ + 1.2) enemies.splice(i, 1);
       }
     }
@@ -1106,11 +1242,16 @@
       o.z -= o.speed * dt;
       const aimAtX = o.targetX !== undefined ? o.targetX : pathCenter(camZ);
       o.x += (aimAtX - o.x) * dt * 0.9;
-      o.y += (CAM_H + 0.1 - o.y) * dt * 0.65;
+      const desiredY = o.targetY !== undefined ? o.targetY : 0.88;
+      o.y += (desiredY - o.y) * dt * 0.9;
       if (o.z <= camZ + 1.8) {
         const curCamX = pathCenter(camZ) + playerStrafe;
         orbs.splice(i, 1);
-        if (Math.abs(o.x - curCamX) < 1.05) {
+        if (o.high && crouchLerp > 0.45) {
+          score += 30;
+          quipText = "¡Agachado! Orbe esquivado por arriba";
+          quipTimer = 1.5;
+        } else if (Math.abs(o.x - curCamX) < 1.05) {
           damagePlayer("¡Impacto de orbe observador!");
         } else {
           score += 25;
@@ -1321,9 +1462,10 @@
     const fogB = lerp(204, 198, btNow);
     const rowsToDraw = (state === "title" || state === "intro") ? groundH : (VIEW_H - HORIZON);
 
+    const curCamH = getEffectiveCamH();
     for (let row = 0; row < rowsToDraw; row++) {
       const dy = row + 1;
-      const dz = (CAM_H * focal) / dy;
+      const dz = (curCamH * focal) / dy;
       const wz = camZ + dz;
       const pc = pathCenter(wz);
       const bt = getBiomeT(wz);
@@ -1336,7 +1478,7 @@
 
       let idx = row * W;
       for (let x = 0; x < W; x++) {
-        const wx = camX + (x - W * 0.5) * invScale;
+        const wx = camX + (x - W * 0.5 + camYawPx) * invScale;
         const distFromPath = Math.abs(wx - pc);
         const u = Math.floor(wx * 14) & (TEX - 1);
         const ti = (v + u) * 3;
@@ -1470,6 +1612,20 @@
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, w * 0.95, 0, Math.PI * 2);
           ctx.fill();
+        } else if (e.type === "shield" || e.type === "speed" || e.type === "rapid") {
+          spr = PWR_SPRITES[e.type];
+          h = p.scale * 1.08;
+          w = h;
+          dx = Math.floor(p.sx - w * 0.5);
+          dy = Math.floor(p.sy - h * 0.5);
+          const auraColor = e.type === "shield" ? "rgba(77, 255, 184, 0.52)" : e.type === "speed" ? "rgba(255, 209, 102, 0.52)" : "rgba(224, 102, 255, 0.52)";
+          const g = ctx.createRadialGradient(p.sx, p.sy, w * 0.1, p.sx, p.sy, w * 0.95);
+          g.addColorStop(0, auraColor);
+          g.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, w * 0.95, 0, Math.PI * 2);
+          ctx.fill();
         } else {
           spr = S.heartFull;
           h = p.scale * 0.95;
@@ -1490,11 +1646,12 @@
         ctx.drawImage(spr, dx, dy, Math.ceil(w), Math.ceil(h));
 
         const nearGrab = grabAnim && Math.hypot(grabAnim.tx - p.sx, grabAnim.ty - p.sy) < 90;
-        if ((e.type === "ammo" || e.type === "clue") && p.dz < 24 && !nearGrab) {
-          ctx.fillStyle = e.type === "ammo" ? "#5effeb" : "#ffe88a";
-          ctx.font = "bold 11px monospace";
+        const pwrLabels = { ammo: ["MUNICIÓN", "#5effeb"], clue: ["PISTA", "#ffe88a"], shield: ["ESCUDO", "#5effbd"], speed: ["VELOCIDAD", "#ffd166"], rapid: ["FUEGO RÁPIDO", "#f0abfc"], heart: ["+VIDA", "#ff7a7a"] };
+        if (pwrLabels[e.type] && p.dz < 24 && !nearGrab) {
+          ctx.fillStyle = pwrLabels[e.type][1];
+          ctx.font = "bold 10px monospace";
           ctx.textAlign = "center";
-          ctx.fillText(e.type === "ammo" ? "MUNICIÓN" : "PISTA", Math.floor(p.sx), Math.floor(dy - 5));
+          ctx.fillText(pwrLabels[e.type][0], Math.floor(p.sx), Math.floor(dy - 4));
         }
 
         if (e.hitFlash > 0) {
@@ -1639,8 +1796,41 @@
   function drawCrosshair() {
     if (state !== "playing") return;
 
-    // Subtle 16-bit auto-lock corner brackets on targeted enemy while holding FIRE
-    if (lockedTarget && ctrl.fire && !fireDragActive) {
+    // Active turquoise shield energy bubble rim around viewport
+    if (shieldTimer > 0) {
+      const pulse = 0.24 + Math.sin(time * 7) * 0.08;
+      const sg = ctx.createRadialGradient(W * 0.5, VIEW_H * 0.5, VIEW_H * 0.36, W * 0.5, VIEW_H * 0.5, W * 0.58);
+      sg.addColorStop(0, "rgba(77, 255, 184, 0)");
+      sg.addColorStop(0.82, "rgba(44, 230, 210, " + (pulse * 0.55).toFixed(3) + ")");
+      sg.addColorStop(1, "rgba(122, 255, 223, " + pulse.toFixed(3) + ")");
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, W, VIEW_H);
+      ctx.strokeStyle = "rgba(122, 255, 223, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(2, 2, W - 4, VIEW_H - 4);
+      ctx.lineWidth = 1;
+    }
+
+    // Active status badges (top-left): CROUCH + active power-up timers
+    let badgeY = 10;
+    const drawBadge = (label, border, fg) => {
+      ctx.fillStyle = "rgba(6, 18, 22, 0.78)";
+      ctx.fillRect(10, badgeY, 118, 17);
+      ctx.strokeStyle = border;
+      ctx.strokeRect(10.5, badgeY + 0.5, 117, 16);
+      ctx.fillStyle = fg;
+      ctx.font = "bold 10px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(label, 16, badgeY + 12);
+      badgeY += 21;
+    };
+    if (crouchLerp > 0.45) drawBadge("AGACHADO [C]", "#4dffb8", "#9effeb");
+    if (shieldTimer > 0) drawBadge("ESCUDO " + shieldTimer.toFixed(1) + "s", "#2ce6d2", "#5effeb");
+    if (speedTimer > 0) drawBadge("VELOCIDAD " + speedTimer.toFixed(1) + "s", "#ffd166", "#ffe89e");
+    if (rapidTimer > 0) drawBadge("FUEGO 2x " + rapidTimer.toFixed(1) + "s", "#e066ff", "#f5c2ff");
+
+    // Subtle 16-bit partial auto-lock corner brackets when crosshair is near an enemy
+    if (lockedTarget) {
       const pulse = Math.floor(Math.sin(time * 14) * 1.5);
       const x1 = Math.floor(lockedTarget.bx) - pulse;
       const y1 = Math.floor(lockedTarget.by) - pulse;
@@ -1673,7 +1863,7 @@
     const cx = Math.floor(aimX);
     const cy = Math.floor(aimY);
     if (cy >= HUD_Y) return;
-    const isLocked = Boolean(lockedTarget && ctrl.fire && !fireDragActive);
+    const isLocked = Boolean(lockedTarget);
     ctx.fillStyle = reloading ? "#ff9f43" : isLocked ? "#7affdf" : "#4dffb8";
     ctx.fillRect(cx - 10, cy - 1, 7, 2);
     ctx.fillRect(cx + 4, cy - 1, 7, 2);
@@ -1988,9 +2178,9 @@
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "12px monospace";
       ctx.fillText("Capítulo 1: Parte de la historia de LEO", 218, 148);
-      ctx.fillText("Mira al centro · Mantén FIRE: auto-apunta", 218, 168);
-      ctx.fillText("Arrastra en FIRE para ajuste · ◀ ▶ ▲ ▼ mover", 218, 188);
-      ctx.fillText("Recarga (3 s): botón RELOAD o [R] (19 | 2x)", 218, 208);
+      ctx.fillText("Joystick izq (WASD): mover y esquivar", 218, 168);
+      ctx.fillText("Joystick der FIRE: mirar · 2x toque dispara", 218, 188);
+      ctx.fillText("AGACHAR [C]: esquiva orbes · RELOAD [R] 3 s", 218, 208);
 
       const pulse = Math.floor(time * 3) % 2 === 0;
       ctx.fillStyle = pulse ? "#18a89e" : "#127a75";
@@ -2080,7 +2270,7 @@
     drawOverlays();
   }
 
-  // --- INPUT HANDLING (CoD Mobile centered crosshair + FIRE auto-lock & fine drag + D-pad + Desktop) ---
+  // --- INPUT HANDLING (Brawl Stars / CoD Mobile Twin-Stick + Crouch + Desktop WASD/Mouse) ---
   function clientToCanvas(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     return {
@@ -2089,85 +2279,36 @@
     };
   }
 
-  // Allow tapping directly on floating pickups (ammo/clue/heart) without breaking centered crosshair
   function tryTapPickupAt(tx, ty) {
     const pad = isTouchDevice ? 26 : 18;
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
-      if (e.type !== "ammo" && e.type !== "clue" && e.type !== "heart") continue;
+      if (e.type !== "ammo" && e.type !== "clue" && e.type !== "heart" && e.type !== "shield" && e.type !== "speed" && e.type !== "rapid") continue;
       const p = project(e.x, e.y, e.z);
       if (!p || p.dz <= 0.6 || p.dz >= 48) continue;
       const rad = Math.max(22, p.scale * 0.72) + pad;
       if (Math.hypot(tx - p.sx, ty - p.sy) <= rad) {
-        if (e.type === "ammo") {
-          if (reserve >= MAX_RESERVE) {
-            triggerStretchyGrab(p.sx, p.sy, S.ammoMag, "FULL");
-            quipText = "Reserva llena (FULL — máximo 2x).";
-            quipTimer = 1.8;
-          } else {
-            reserve++;
-            score += 50;
-            triggerStretchyGrab(p.sx, p.sy, S.ammoMag, "+1 CARTUCHO");
-            quipText = "¡+1 cartucho recogido! (" + ammo + " | " + reserve + "x)";
-            quipTimer = 1.9;
-            enemies.splice(i, 1);
-            if (ammo === 0 && !reloading) startReload();
-          }
-          return true;
-        }
-        if (e.type === "clue") {
-          cluesFound = Math.min(CLUE_TEXTS.length, cluesFound + 1);
-          score += 120;
-          triggerStretchyGrab(p.sx, p.sy, S.cluePage, "¡PISTA!");
-          clueCardText = CLUE_TEXTS[e.clueIdx] || CLUE_TEXTS[cluesFound - 1];
-          clueCardTimer = 4.8;
-          A.playClue();
-          enemies.splice(i, 1);
-          return true;
-        }
-        if (e.type === "heart") {
-          hp = Math.min(MAX_HP, hp + 2);
-          score += 75;
-          triggerStretchyGrab(p.sx, p.sy, S.heartFull, "+1 CORAZÓN");
-          quipText = "¡+1 corazón de madera restaurado!";
-          quipTimer = 1.8;
-          A.playHeal();
-          enemies.splice(i, 1);
-          return true;
-        }
+        return collectPickup(e, p.sx, p.sy);
       }
     }
     return false;
   }
 
-  function triggerFirePress() {
-    ctrl.fire = true;
-    if (state === "playing") {
-      if (!fireDragActive) {
-        lockedTarget = findLockTarget();
-        if (lockedTarget) {
-          aimX = lockedTarget.tx;
-          aimY = lockedTarget.ty;
-        }
-      }
-      if (fireCooldown <= 0) {
-        fireCooldown = 0.21;
-        shootAt(aimX, aimY);
-      }
-    }
+  function setCrouch(next) {
+    crouching = Boolean(next);
+    document.getElementById("btn-crouch")?.classList.toggle("active", crouching);
   }
 
-  function triggerFireRelease() {
-    ctrl.fire = false;
-    fireTouchId = null;
-    fireMouseDrag = false;
-    fireDragActive = false;
-    fireDragOffsetX = 0;
-    fireDragOffsetY = 0;
-    lockedTarget = null;
-  }
+  // Desktop mouse: move looks/aims (camera yaw + crosshair), left-click fires, right-click reloads
+  canvas.addEventListener("mousemove", (e) => {
+    if (isTouchDevice) return;
+    const pt = clientToCanvas(e.clientX, e.clientY);
+    aimX = pt.x;
+    aimY = Math.min(VIEW_H - 6, pt.y);
+    const normX = (pt.x - CENTER_AIM_X) / (W * 0.5);
+    camYawPx = Math.max(-110, Math.min(110, normX * 95));
+  });
 
-  // Desktop mouse: click fires (with auto-lock), right-click reloads; no drag-anywhere aim
   canvas.addEventListener("mousedown", (e) => {
     if (isTouchDevice) return;
     if (e.button === 2) {
@@ -2184,19 +2325,22 @@
       return;
     }
     if (tryTapPickupAt(pt.x, pt.y)) return;
-    triggerFirePress();
+    aimX = pt.x;
+    aimY = Math.min(VIEW_H - 6, pt.y);
+    ctrl.fire = true;
+    if (fireCooldown <= 0) {
+      fireCooldown = rapidTimer > 0 ? 0.105 : 0.21;
+      shootAt(aimX, aimY);
+    }
   });
 
   window.addEventListener("mouseup", () => {
-    if (ctrl.fire || fireMouseDrag) {
-      document.getElementById("btn-fire")?.classList.remove("active");
-      triggerFireRelease();
-    }
+    ctrl.fire = false;
   });
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  // Touch on canvas: NO drag-to-aim! Only advances title/intro/end screens, mute/HUD reload, or grabs tapped pickups
+  // Touch on canvas: only advances title/intro/end, mute/HUD reload, or taps pickups (NO aiming on canvas!)
   canvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
     isTouchDevice = true;
@@ -2218,125 +2362,187 @@
     }
   }, { passive: false });
 
-  canvas.addEventListener("touchmove", (e) => {
-    e.preventDefault();
-  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => { e.preventDefault(); }, { passive: false });
 
-  // Bind multi-touch HTML thumb buttons (arrows + RELOAD)
-  function bindHoldButton(id, onDown, onUp) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const press = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      A.ensure();
-      el.classList.add("active");
-      onDown();
-    };
-    const release = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      el.classList.remove("active");
-      if (onUp) onUp();
-    };
-    el.addEventListener("touchstart", press, { passive: false });
-    el.addEventListener("touchend", release, { passive: false });
-    el.addEventListener("touchcancel", release, { passive: false });
-    el.addEventListener("mousedown", press);
-    el.addEventListener("mouseup", release);
-    el.addEventListener("mouseleave", release);
+  // 1. LEFT Virtual Analog Joystick (#joy-move): strafe left/right + forward/back over auto-walk
+  const joyMoveEl = document.getElementById("joy-move");
+  const joyMoveKnob = document.getElementById("joy-move-knob");
+  function updateMoveStick(clientX, clientY) {
+    if (!joyMoveEl || !joyMoveKnob) return;
+    const rect = joyMoveEl.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR && dist > 0) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyMoveX = dx / maxR;
+    joyMoveY = -dy / maxR; // pushing up = +1 forward, pulling down = -1 brake/back
+    joyMoveKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
   }
-
-  bindHoldButton("btn-left",  () => { ctrl.left = true; },  () => { ctrl.left = false; });
-  bindHoldButton("btn-right", () => { ctrl.right = true; }, () => { ctrl.right = false; });
-  bindHoldButton("btn-up",    () => { ctrl.up = true; },    () => { ctrl.up = false; });
-  bindHoldButton("btn-down",  () => { ctrl.down = true; },  () => { ctrl.down = false; });
-  bindHoldButton("btn-reload", () => { startReload(); }, null);
-
-  // Special FIRE button: hold for auto-lock repeat fire, OR drag thumb starting on FIRE for manual fine aim!
-  const fireBtn = document.getElementById("btn-fire");
-  if (fireBtn) {
-    fireBtn.addEventListener("touchstart", (e) => {
+  function resetMoveStick() {
+    moveTouchId = null;
+    joyMoveX = 0;
+    joyMoveY = 0;
+    joyMoveEl?.classList.remove("active");
+    if (joyMoveKnob) joyMoveKnob.style.transform = "translate(0px, 0px)";
+  }
+  if (joyMoveEl) {
+    joyMoveEl.addEventListener("touchstart", (e) => {
       e.preventDefault();
       e.stopPropagation();
       isTouchDevice = true;
       A.ensure();
       const t = e.changedTouches[0];
       if (!t) return;
-      fireTouchId = t.identifier;
-      fireStartX = t.clientX;
-      fireStartY = t.clientY;
-      fireDragActive = false;
-      fireDragOffsetX = 0;
-      fireDragOffsetY = 0;
-      fireBtn.classList.add("active");
-      triggerFirePress();
+      moveTouchId = t.identifier;
+      joyMoveEl.classList.add("active");
+      updateMoveStick(t.clientX, t.clientY);
     }, { passive: false });
 
-    const onFireTouchMove = (e) => {
-      if (fireTouchId === null) return;
+    window.addEventListener("touchmove", (e) => {
+      if (moveTouchId === null) return;
       for (const t of e.changedTouches) {
-        if (t.identifier === fireTouchId) {
+        if (t.identifier === moveTouchId) {
           e.preventDefault();
-          const dx = t.clientX - fireStartX;
-          const dy = t.clientY - fireStartY;
-          if (!fireDragActive && Math.hypot(dx, dy) > 4) {
-            fireDragActive = true;
-          }
-          if (fireDragActive) {
-            fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 1.45));
-            fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.35));
-          }
+          updateMoveStick(t.clientX, t.clientY);
+        }
+      }
+    }, { passive: false });
+
+    const onMoveEnd = (e) => {
+      if (moveTouchId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === moveTouchId) {
+          e.preventDefault();
+          resetMoveStick();
         }
       }
     };
+    window.addEventListener("touchend", onMoveEnd, { passive: false });
+    window.addEventListener("touchcancel", onMoveEnd, { passive: false });
+  }
 
-    const onFireTouchEnd = (e) => {
-      if (fireTouchId === null) return;
+  // 2. RIGHT Dual-Purpose AIM / FIRE Joystick (#joy-aim)
+  // Single touch & drag = look/aim ONLY (no firing)
+  // Double-tap & hold (within 340ms) = FIRE continuously while still dragging to aim!
+  const joyAimEl = document.getElementById("joy-aim");
+  const joyAimKnob = document.getElementById("joy-aim-knob");
+  function updateAimStick(clientX, clientY) {
+    if (!joyAimEl || !joyAimKnob) return;
+    const rect = joyAimEl.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR && dist > 0) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    aimStickX = dx / maxR;
+    aimStickY = dy / maxR;
+    joyAimKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+  }
+  function resetAimStick() {
+    aimStickTouchId = null;
+    aimStickX = 0;
+    aimStickY = 0;
+    ctrl.fire = false;
+    joyAimEl?.classList.remove("aiming", "firing");
+    if (joyAimKnob) joyAimKnob.style.transform = "translate(0px, 0px)";
+  }
+  if (joyAimEl) {
+    joyAimEl.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      isTouchDevice = true;
+      A.ensure();
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const now = performance.now();
+      const isDoubleTap = (now - lastFireTapTs) <= 340;
+      lastFireTapTs = now;
+      aimStickTouchId = t.identifier;
+      joyAimEl.classList.add("aiming");
+      updateAimStick(t.clientX, t.clientY);
+      if (isDoubleTap) {
+        ctrl.fire = true;
+        joyAimEl.classList.add("firing");
+        if (state === "playing" && fireCooldown <= 0) {
+          fireCooldown = rapidTimer > 0 ? 0.105 : 0.21;
+          shootAt(aimX, aimY);
+        }
+      } else {
+        ctrl.fire = false;
+        joyAimEl.classList.remove("firing");
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchmove", (e) => {
+      if (aimStickTouchId === null) return;
       for (const t of e.changedTouches) {
-        if (t.identifier === fireTouchId) {
+        if (t.identifier === aimStickTouchId) {
           e.preventDefault();
-          fireBtn.classList.remove("active");
-          triggerFireRelease();
+          updateAimStick(t.clientX, t.clientY);
+        }
+      }
+    }, { passive: false });
+
+    const onAimEnd = (e) => {
+      if (aimStickTouchId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === aimStickTouchId) {
+          e.preventDefault();
+          resetAimStick();
         }
       }
     };
+    window.addEventListener("touchend", onAimEnd, { passive: false });
+    window.addEventListener("touchcancel", onAimEnd, { passive: false });
+  }
 
-    window.addEventListener("touchmove", onFireTouchMove, { passive: false });
-    window.addEventListener("touchend", onFireTouchEnd, { passive: false });
-    window.addEventListener("touchcancel", onFireTouchEnd, { passive: false });
-
-    fireBtn.addEventListener("mousedown", (e) => {
+  // 3. CROUCH toggle button (#btn-crouch) & RELOAD button (#btn-reload)
+  const crouchBtn = document.getElementById("btn-crouch");
+  if (crouchBtn) {
+    const toggleCrouch = (e) => {
       e.preventDefault();
       e.stopPropagation();
       A.ensure();
-      fireMouseDrag = true;
-      fireStartX = e.clientX;
-      fireStartY = e.clientY;
-      fireDragActive = false;
-      fireDragOffsetX = 0;
-      fireDragOffsetY = 0;
-      fireBtn.classList.add("active");
-      triggerFirePress();
-    });
-
-    window.addEventListener("mousemove", (e) => {
-      if (!fireMouseDrag) return;
-      const dx = e.clientX - fireStartX;
-      const dy = e.clientY - fireStartY;
-      if (!fireDragActive && Math.hypot(dx, dy) > 4) fireDragActive = true;
-      if (fireDragActive) {
-        fireDragOffsetX = Math.max(-W * 0.44, Math.min(W * 0.44, dx * 1.45));
-        fireDragOffsetY = Math.max(-VIEW_H * 0.40, Math.min(VIEW_H * 0.42, dy * 1.35));
-      }
-    });
+      setCrouch(!crouching);
+    };
+    crouchBtn.addEventListener("touchstart", toggleCrouch, { passive: false });
+    crouchBtn.addEventListener("mousedown", toggleCrouch);
   }
 
-  // Desktop keyboard controls (WASD / Arrow keys, Space to fire with auto-lock, R to reload)
+  const reloadBtn = document.getElementById("btn-reload");
+  if (reloadBtn) {
+    const doReload = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      A.ensure();
+      reloadBtn.classList.add("active");
+      startReload();
+      setTimeout(() => reloadBtn.classList.remove("active"), 160);
+    };
+    reloadBtn.addEventListener("touchstart", doReload, { passive: false });
+    reloadBtn.addEventListener("mousedown", doReload);
+  }
+
+  // Desktop keyboard controls (WASD/Arrows move, C/Ctrl crouch, Space fire, R reload)
   window.addEventListener("keydown", (e) => {
     const k = e.key;
     if (k === "r" || k === "R") {
       startReload();
+    } else if (k === "c" || k === "C") {
+      if (!e.repeat) setCrouch(!crouching);
+    } else if (k === "Control") {
+      setCrouch(true);
     } else if (k === "ArrowLeft" || k === "a" || k === "A") {
       ctrl.left = true;
     } else if (k === "ArrowRight" || k === "d" || k === "D") {
@@ -2356,7 +2562,11 @@
           beginIntro();
         }
       } else if (k === " " && !ctrl.fire) {
-        triggerFirePress();
+        ctrl.fire = true;
+        if (fireCooldown <= 0) {
+          fireCooldown = rapidTimer > 0 ? 0.105 : 0.21;
+          shootAt(aimX, aimY);
+        }
       }
     }
   });
@@ -2367,7 +2577,8 @@
     else if (k === "ArrowRight" || k === "d" || k === "D") ctrl.right = false;
     else if (k === "ArrowUp" || k === "w" || k === "W") ctrl.up = false;
     else if (k === "ArrowDown" || k === "s" || k === "S") ctrl.down = false;
-    else if (k === " ") triggerFireRelease();
+    else if (k === "Control") setCrouch(false);
+    else if (k === " ") ctrl.fire = false;
   });
 
   const rotatePrompt = document.getElementById("rotate-prompt");
@@ -2381,42 +2592,26 @@
   // Headless verification & screenshot showcase helpers
   window.__paluDebug = {
     getState: () => ({
-      state, introIdx, hp, ammo, reserve, reloading, reloadTimer,
-      cluesFound, score, sectorIdx, playerStrafe, camZ, playElapsed,
-      locked: Boolean(lockedTarget), shipActive: shipEvent.active, biomeT: getBiomeT()
+      state, hp, ammo, reserve, reloading, reloadTimer, crouching, crouchLerp,
+      shieldTimer, speedTimer, rapidTimer, score, camZ, camYawPx, playerStrafe,
+      locked: Boolean(lockedTarget), shipActive: shipEvent.active
     }),
-    startPlaying: () => { startGame(); render(); },
-    fastForwardToShip: () => {
-      playElapsed = 70.1;
+    testCrouchDodgeOrb: () => {
+      startGame();
+      setCrouch(true);
+      crouchLerp = 1;
+      hp = 6;
+      orbs = [{ x: pathCenter(camZ), y: 0.92, z: camZ + 2.0, targetX: pathCenter(camZ), targetY: 0.92, high: true, speed: 6.0, anim: 0 }];
       update(0.05);
-      render();
+      return { hpAfter: hp, scoreAfter: score, quipText };
     },
-    testHoldFireKill: () => {
+    testPowerupWalkIn: () => {
       startGame();
-      enemies = [
-        { type: "glitch", x: pathCenter(camZ + 11) + 0.7, y: 0, z: camZ + 11, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0 }
-      ];
-      triggerFirePress();
-      for (let i = 0; i < 30; i++) update(0.05);
-      triggerFireRelease();
-      return { remainingEnemies: enemies.length, score, ammo, shotsHit };
+      enemies = [{ type: "shield", x: pathCenter(camZ + 2.0), y: 0.78, z: camZ + 2.0, hp: 1, maxHp: 1, hitFlash: 0, bob: 0 }];
+      update(0.05);
+      return { shieldTimer, score, quipText };
     },
-    testReloadTimers: () => {
-      startGame();
-      // 1. Test manual RELOAD button
-      ammo = 5;
-      startReload();
-      const manualDuration = reloadTimer;
-      // Complete manual reload
-      for (let i = 0; i < 65; i++) update(0.05);
-      const afterManual = { reloading, ammo, reserve };
-      // 2. Test auto-reload on empty (fire last bullet)
-      ammo = 1;
-      shootAt(CENTER_AIM_X, CENTER_AIM_Y);
-      const autoDuration = reloadTimer;
-      return { manualDuration, afterManual, autoTriggered: reloading, autoDuration };
-    },
-    showcaseAutoLock: () => {
+    showcaseJoysticks: () => {
       startGame();
       biomeOverride = 0.0;
       initScenery();
@@ -2424,52 +2619,84 @@
       ammo = 16;
       reserve = 2;
       dialogTimer = 0;
+      bannerTimer = 0;
+      playerStrafe = -0.6;
+      camYawPx = 18;
       enemies = [
-        { type: "glitch", x: pathCenter(camZ + 11.5) + 0.65, y: 0, z: camZ + 11.5, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.3 },
-        { type: "observer", x: pathCenter(camZ + 18) - 1.3, y: 1.9, z: camZ + 18, hoverZ: 18, baseX: -1.3, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.2, charging: false, anim: 0 }
+        { type: "glitch", x: pathCenter(camZ + 11.5) + 0.55, y: 0, z: camZ + 11.5, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.3 },
+        { type: "observer", x: pathCenter(camZ + 18) - 1.2, y: 1.9, z: camZ + 18, hoverZ: 18, baseX: -1.2, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.1, charging: false, anim: 0 }
       ];
       ctrl.fire = true;
-      fireDragActive = false;
-      lockedTarget = findLockTarget();
+      lockedTarget = findAimAssistTarget(140);
       if (lockedTarget) {
         aimX = lockedTarget.tx;
         aimY = lockedTarget.ty;
-        gunX = aimX;
-        gunY = aimY;
+        gunX = aimX; gunY = aimY;
       }
       fireAnim = 0.12;
       recoil = 0.35;
       const anchor = getWeaponAnchor();
       beams = [{ x1: anchor.baseX + 20, y1: anchor.baseY + 36, x2: aimX, y2: aimY, life: 0.11 }];
-      spawnDissolve(aimX, aimY, 18, ["#4dffb8", "#2ce6d2", "#ffffff"], 12);
-      quipText = "Auto-apuntado · Mantén FIRE (arrastra para ajuste)";
+      spawnDissolve(aimX, aimY, 16, ["#4dffb8", "#2ce6d2", "#ffffff"], 12);
+      joyMoveEl?.classList.add("active");
+      if (joyMoveKnob) joyMoveKnob.style.transform = "translate(-16px, -10px)";
+      joyAimEl?.classList.add("aiming", "firing");
+      if (joyAimKnob) joyAimKnob.style.transform = "translate(12px, -6px)";
+      quipText = "Joystick izq: mover · FIRE: mirar / 2x toque dispara";
       quipTimer = 3.0;
-      document.getElementById("btn-fire")?.classList.add("active");
       render();
     },
-    showcaseShip: () => {
+    showcaseCrouch: () => {
       startGame();
       biomeOverride = 0.0;
       initScenery();
       hp = 6;
+      ammo = 17;
+      reserve = 2;
+      dialogTimer = 0;
+      bannerTimer = 0;
+      setCrouch(true);
+      crouchLerp = 1.0;
+      camYawPx = 0;
+      // Glowing purple head-height orb passing right overhead while Stick Bob crouches low!
+      const orbZ = camZ + 4.0;
+      orbs = [
+        { x: pathCenter(orbZ) + 0.05, y: 1.02, z: orbZ, targetX: pathCenter(camZ), targetY: 0.96, high: true, speed: 3.6, anim: 0.4 }
+      ];
+      enemies = [
+        { type: "observer", x: pathCenter(camZ + 15) + 0.15, y: 1.9, z: camZ + 15, hoverZ: 15, baseX: 0.15, hp: 2, maxHp: 2, hitFlash: 0, shootTimer: 1.4, charging: false, anim: 0 }
+      ];
+      aimX = CENTER_AIM_X; aimY = CENTER_AIM_Y; gunX = aimX; gunY = aimY;
+      joyMoveEl?.classList.remove("active");
+      if (joyMoveKnob) joyMoveKnob.style.transform = "translate(0px, 0px)";
+      joyAimEl?.classList.remove("aiming", "firing");
+      if (joyAimKnob) joyAimKnob.style.transform = "translate(0px, 0px)";
+      quipText = "¡Agachado! Orbe esquivado por arriba";
+      quipTimer = 3.0;
+      render();
+    },
+    showcasePowerup: () => {
+      startGame();
+      biomeOverride = 0.25;
+      initScenery();
+      hp = 5;
       ammo = 18;
       reserve = 2;
       dialogTimer = 0;
       bannerTimer = 0;
-      playElapsed = 82.0;
-      shipEvent = { triggered: true, active: true, t: 13.0, duration: 26 };
+      setCrouch(false);
+      crouchLerp = 0;
+      shieldTimer = 6.8;
+      speedTimer = 5.4;
       enemies = [
-        { type: "glitch", x: pathCenter(camZ + 16) + 0.5, y: 0, z: camZ + 16, vz: 0, hp: 2, maxHp: 2, hitFlash: 0, anim: 0.2 }
+        { type: "shield", x: pathCenter(camZ + 9.5) - 0.85, y: 0.78, z: camZ + 9.5, hp: 1, maxHp: 1, hitFlash: 0, bob: 0.2 },
+        { type: "speed", x: pathCenter(camZ + 12.5) + 0.95, y: 0.78, z: camZ + 12.5, hp: 1, maxHp: 1, hitFlash: 0, bob: 1.4 },
+        { type: "rapid", x: pathCenter(camZ + 16.0) - 0.2, y: 0.78, z: camZ + 16.0, hp: 1, maxHp: 1, hitFlash: 0, bob: 2.3 },
+        { type: "heart", x: pathCenter(camZ + 13.5) - 1.35, y: 0.78, z: camZ + 13.5, hp: 1, maxHp: 1, hitFlash: 0, bob: 0.7 }
       ];
-      aimX = CENTER_AIM_X;
-      aimY = CENTER_AIM_Y;
-      gunX = aimX;
-      gunY = aimY;
-      lockedTarget = null;
-      ctrl.fire = false;
-      document.getElementById("btn-fire")?.classList.remove("active");
-      quipText = "¡La nave… Bob y Leo están ahí arriba!";
-      quipTimer = 5.5;
+      aimX = CENTER_AIM_X; aimY = CENTER_AIM_Y; gunX = aimX; gunY = aimY;
+      quipText = "¡Escudo turquesa activo (8 s)!";
+      quipTimer = 3.0;
       render();
     }
   };

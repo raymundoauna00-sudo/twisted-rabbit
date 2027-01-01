@@ -13,35 +13,32 @@
       padding: 0;
       -webkit-tap-highlight-color: transparent;
       -webkit-touch-callout: none;
-      user-select: none;
       -webkit-user-select: none;
+      user-select: none;
     }
     html, body {
       width: 100%;
       height: 100%;
-      background: #061317;
       overflow: hidden;
+      background: #040d10;
+      font-family: "Courier New", Courier, monospace;
       touch-action: none;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      overscroll-behavior: none;
     }
     #stage {
-      position: relative;
-      width: 100vw;
-      height: 100dvh;
+      position: fixed;
+      inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at center, #0c2c33 0%, #051014 80%);
-      touch-action: none;
+      background: radial-gradient(circle at 50% 35%, #0c2b30 0%, #040d10 75%);
     }
-    #viewport-wrap {
+    #frame {
       position: relative;
-      width: min(100vw, calc(100dvh * 16 / 9));
-      height: min(100dvh, calc(100vw * 9 / 16));
-      touch-action: none;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      max-width: 100vw;
+      max-height: 100vh;
     }
     canvas#game {
       width: 100%;
@@ -49,102 +46,160 @@
       display: block;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
-      box-shadow: 0 0 36px rgba(44, 230, 210, 0.25);
-      border: 2px solid #164e54;
+      box-shadow: 0 0 36px rgba(46, 255, 224, 0.22);
       cursor: crosshair;
       touch-action: none;
     }
 
-    /* On-screen thumb controls: semi-transparent, positioned cleanly ABOVE the bottom HUD bar */
-    #controls {
+    /* Twin-stick & thumb controls overlay — visible only during active gameplay */
+    #touch-controls {
       position: absolute;
       inset: 0;
       pointer-events: none;
+      z-index: 5;
       display: none;
-      z-index: 10;
     }
-    body.playing #controls {
+    body.playing #touch-controls {
       display: block;
     }
 
-    .ctrl-btn {
+    /* LEFT Virtual Analog Move Joystick (bottom-left, cleanly above bottom 17% HUD bar) */
+    #joy-move {
+      position: absolute;
+      left: 3%;
+      bottom: 19%;
+      width: clamp(92px, 16vw, 122px);
+      height: clamp(92px, 16vw, 122px);
+      border-radius: 50%;
+      background: rgba(8, 22, 26, 0.40);
+      border: 2px solid rgba(77, 255, 184, 0.46);
+      box-shadow: inset 0 0 14px rgba(46, 255, 224, 0.14);
       pointer-events: auto;
       touch-action: none;
-      -webkit-touch-callout: none;
-      -webkit-user-select: none;
-      user-select: none;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(8, 28, 34, 0.48);
-      border: 2px solid rgba(94, 255, 210, 0.52);
-      color: rgba(230, 255, 250, 0.92);
-      font-family: inherit;
+    }
+    #joy-move.active {
+      border-color: rgba(122, 255, 223, 0.88);
+      background: rgba(16, 48, 52, 0.50);
+    }
+    .joy-ticks {
+      position: absolute;
+      inset: 6px;
+      pointer-events: none;
+      font-size: 9px;
+      color: rgba(190, 255, 245, 0.42);
       font-weight: 700;
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
-      cursor: pointer;
-      transition: transform 0.06s ease, background 0.06s ease;
     }
-    .ctrl-btn.active,
-    .ctrl-btn:active {
-      background: rgba(34, 211, 197, 0.45);
-      border-color: #94fff4;
-      transform: scale(0.94);
+    .joy-ticks .t-u { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
+    .joy-ticks .t-d { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+    .joy-ticks .t-l { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); }
+    .joy-ticks .t-r { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+    #joy-move-knob {
+      width: clamp(38px, 6.8vw, 50px);
+      height: clamp(38px, 6.8vw, 50px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(150, 255, 238, 0.72), rgba(44, 210, 192, 0.48));
+      border: 2px solid rgba(190, 255, 248, 0.82);
+      box-shadow: 0 0 12px rgba(77, 255, 184, 0.35);
+      pointer-events: none;
+      will-change: transform;
     }
 
-    /* Bottom-left D-pad arrows (sits above bottom 17% HUD bar) */
-    #dpad {
+    /* RIGHT cluster: CROUCH + RELOAD pills above AIM/FIRE dual-purpose joystick */
+    #right-controls {
       position: absolute;
-      left: clamp(8px, 2vw, 20px);
-      bottom: 19%;
-      display: grid;
-      grid-template-columns: repeat(3, clamp(38px, 6.2vw, 52px));
-      grid-template-rows: repeat(3, clamp(34px, 5.4vw, 46px));
-      gap: 4px;
-    }
-    #dpad .ctrl-btn {
-      border-radius: 10px;
-      font-size: clamp(14px, 2.2vw, 20px);
-      line-height: 1;
-    }
-    #btn-up    { grid-column: 2; grid-row: 1; }
-    #btn-left  { grid-column: 1; grid-row: 2; }
-    #btn-right { grid-column: 3; grid-row: 2; }
-    #btn-down  { grid-column: 2; grid-row: 3; }
-
-    /* Bottom-right FIRE + RELOAD cluster (sits above bottom 17% HUD bar) */
-    #actions {
-      position: absolute;
-      right: clamp(10px, 2.2vw, 22px);
+      right: 2.8%;
       bottom: 19%;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 8px;
+      gap: 7px;
+      pointer-events: none;
     }
-    #btn-reload {
-      width: clamp(68px, 10vw, 88px);
-      height: clamp(28px, 4.4vw, 36px);
-      border-radius: 8px;
-      font-size: clamp(10px, 1.4vw, 12px);
-      letter-spacing: 0.6px;
+    #right-pills {
+      display: flex;
+      gap: 6px;
+      pointer-events: none;
     }
-    #btn-fire {
-      width: clamp(68px, 10.5vw, 90px);
-      height: clamp(68px, 10.5vw, 90px);
-      border-radius: 50%;
-      background: rgba(20, 152, 146, 0.52);
-      border: 2.5px solid rgba(110, 255, 226, 0.85);
+    .ctrl-pill {
+      pointer-events: auto;
+      appearance: none;
+      border: 1.5px solid rgba(77, 255, 184, 0.56);
+      background: rgba(8, 22, 26, 0.48);
+      color: rgba(232, 255, 249, 0.94);
+      border-radius: 9px;
+      padding: 0 10px;
+      height: clamp(28px, 5vw, 34px);
+      font-family: "Courier New", Courier, monospace;
+      font-weight: 700;
+      font-size: clamp(10px, 1.5vw, 12px);
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 0 8px rgba(46, 255, 224, 0.14);
+      transition: background 0.08s, border-color 0.08s;
+    }
+    .ctrl-pill.active,
+    .ctrl-pill:active {
+      background: rgba(77, 255, 184, 0.42);
+      border-color: #9effeb;
       color: #ffffff;
-      font-size: clamp(13px, 1.9vw, 16px);
-      letter-spacing: 1px;
-      box-shadow: 0 0 18px rgba(46, 245, 223, 0.35);
+      box-shadow: 0 0 12px rgba(77, 255, 184, 0.55);
     }
-    #btn-fire.active,
-    #btn-fire:active {
-      background: rgba(52, 245, 218, 0.72);
-      box-shadow: 0 0 24px rgba(110, 255, 226, 0.7);
+
+    /* RIGHT Dual-Purpose AIM / FIRE Joystick */
+    #joy-aim {
+      position: relative;
+      width: clamp(92px, 16vw, 120px);
+      height: clamp(92px, 16vw, 120px);
+      border-radius: 50%;
+      background: rgba(12, 46, 48, 0.46);
+      border: 2px solid rgba(77, 255, 184, 0.68);
+      box-shadow: 0 0 16px rgba(46, 255, 224, 0.24);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #joy-aim.aiming {
+      border-color: rgba(130, 255, 240, 0.92);
+      background: rgba(20, 74, 76, 0.56);
+    }
+    #joy-aim.firing {
+      border-color: #ffffff;
+      background: rgba(77, 255, 184, 0.45);
+      box-shadow: 0 0 24px rgba(77, 255, 184, 0.85);
+    }
+    #joy-aim-knob {
+      width: clamp(46px, 8.2vw, 60px);
+      height: clamp(46px, 8.2vw, 60px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(160, 255, 242, 0.72), rgba(32, 184, 174, 0.56));
+      border: 2px solid rgba(220, 255, 250, 0.90);
+      color: #041c1d;
+      font-weight: 900;
+      font-size: clamp(9px, 1.4vw, 11px);
+      line-height: 1.05;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      will-change: transform;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    #joy-aim.firing #joy-aim-knob {
+      background: radial-gradient(circle at 35% 35%, #ffffff, #4dffb8);
+      box-shadow: 0 0 14px #4dffb8;
+    }
+    #joy-aim-sub {
+      font-size: 8px;
+      font-weight: 700;
+      opacity: 0.85;
     }
 
     #rotate-prompt {
@@ -152,42 +207,40 @@
       position: fixed;
       inset: 0;
       z-index: 20;
-      background: rgba(5, 18, 22, 0.92);
-      color: #d7fff9;
-      flex-direction: column;
+      background: rgba(4, 13, 16, 0.94);
+      color: #c8fff6;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 24px;
+      flex-direction: column;
       gap: 14px;
     }
-    #rotate-prompt.dismissed {
-      display: none !important;
-    }
     #rotate-prompt h2 {
-      color: #5effbd;
       font-size: 20px;
+      color: #4dffb8;
       letter-spacing: 1px;
     }
     #rotate-prompt p {
-      max-width: 300px;
+      max-width: 320px;
       font-size: 14px;
-      line-height: 1.5;
-      color: #bfe8e4;
+      line-height: 1.45;
+      color: #b7deda;
     }
     #dismiss-rotate {
       margin-top: 6px;
-      background: #18a89e;
-      color: #fff;
-      border: 2px solid #7afce8;
+      background: #103b3e;
+      color: #4dffb8;
+      border: 1.5px solid #4dffb8;
       padding: 10px 18px;
       font-family: inherit;
-      font-weight: bold;
       font-size: 13px;
+      font-weight: 700;
+      border-radius: 6px;
       cursor: pointer;
     }
-    @media (orientation: portrait) and (max-width: 768px) {
-      #rotate-prompt {
+    @media (orientation: portrait) and (max-width: 760px) {
+      #rotate-prompt:not(.dismissed) {
         display: flex;
       }
     }
@@ -195,29 +248,48 @@
 </head>
 <body>
   <div id="stage">
-    <div id="viewport-wrap">
+    <div id="frame">
       <canvas id="game" width="640" height="360"></canvas>
-      <div id="controls" aria-label="Controles del juego">
-        <div id="dpad">
-          <button id="btn-up" class="ctrl-btn" type="button" aria-label="Avanzar más rápido">▲</button>
-          <button id="btn-left" class="ctrl-btn" type="button" aria-label="Esquivar a la izquierda">◀</button>
-          <button id="btn-right" class="ctrl-btn" type="button" aria-label="Esquivar a la derecha">▶</button>
-          <button id="btn-down" class="ctrl-btn" type="button" aria-label="Frenar o retroceder">▼</button>
+      <div id="touch-controls" aria-label="Controles táctiles">
+        <!-- LEFT virtual analog joystick: move / strafe / speed -->
+        <div id="joy-move" aria-label="Joystick de movimiento">
+          <div class="joy-ticks">
+            <span class="t-u">▲</span>
+            <span class="t-d">▼</span>
+            <span class="t-l">◀</span>
+            <span class="t-r">▶</span>
+          </div>
+          <div id="joy-move-knob"></div>
         </div>
-        <div id="actions">
-          <button id="btn-reload" class="ctrl-btn" type="button" aria-label="Recargar">RELOAD</button>
-          <button id="btn-fire" class="ctrl-btn" type="button" aria-label="Disparar">FIRE</button>
+        <!-- RIGHT cluster: CROUCH + RELOAD + AIM/FIRE joystick -->
+        <div id="right-controls">
+          <div id="right-pills">
+            <button id="btn-crouch" class="ctrl-pill" type="button" aria-label="Agacharse">AGACHAR</button>
+            <button id="btn-reload" class="ctrl-pill" type="button" aria-label="Recargar">RELOAD</button>
+          </div>
+          <div id="joy-aim" aria-label="Joystick de mira y disparo">
+            <div class="joy-ticks">
+              <span class="t-u">+</span>
+              <span class="t-d">+</span>
+              <span class="t-l">+</span>
+              <span class="t-r">+</span>
+            </div>
+            <div id="joy-aim-knob">
+              <span>FIRE</span>
+              <span id="joy-aim-sub">2x = DISPARA</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </div>
   <div id="rotate-prompt">
     <h2>STICK BOB — PLANETA 101X</h2>
-    <p>Gira tu iPhone en horizontal para usar las flechas y el botón FIRE con auto-apuntado cómodamente.</p>
-    <button id="dismiss-rotate" type="button">Jugar en vertical</button>
+    <p>Gira tu iPhone en horizontal para usar ambos joysticks (mover, mirar/doble toque para disparar y agacharte) cómodamente.</p>
+    <button id="dismiss-rotate" type="button">Jugar así</button>
   </div>
-  <script src="audio.js"></script>
   <script src="sprites.js"></script>
+  <script src="audio.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
