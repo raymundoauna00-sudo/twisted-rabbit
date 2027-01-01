@@ -212,6 +212,40 @@ window.PaluAudio = (() => {
     });
   }
 
+  function playGrab() {
+    const c = ensure();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.11);
+    osc.frequency.exponentialRampToValueAtTime(360, now + 0.22);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain).connect(c.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  function playClue() {
+    const c = ensure();
+    if (!c) return;
+    const now = c.currentTime;
+    [523, 659, 784].forEach((f, i) => {
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f, now + i * 0.07);
+      gain.gain.setValueAtTime(0.13, now + i * 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.18);
+      osc.connect(gain).connect(c.destination);
+      osc.start(now + i * 0.07);
+      osc.stop(now + i * 0.07 + 0.2);
+    });
+  }
+
   function toggleMute() {
     muted = !muted;
     return muted;
@@ -228,6 +262,8 @@ window.PaluAudio = (() => {
     playHurt,
     playHeal,
     playSectorClear,
+    playGrab,
+    playClue,
     toggleMute,
     isMuted: () => muted
   };

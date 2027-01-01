@@ -264,8 +264,8 @@ window.PaluSprites = (() => {
     return c;
   }
 
-  // 7. Red Wooden Heart (painted red wood with plank seam & grain)
-  function createWoodHeart(filled) {
+  // 7. Red Wooden Heart (mode: "full" | "half" | "empty")
+  function createWoodHeart(mode) {
     const { c, ctx } = makeCanvas(18, 16);
     const mask = [
       "000111000011100000",
@@ -289,15 +289,16 @@ window.PaluSprites = (() => {
         const lt = x === 0 || mask[y][x - 1] !== "1";
         const rt = x === 15 || mask[y][x + 1] !== "1";
         const isEdge = up || dn || lt || rt;
+        const isFilledSide = mode === "full" || (mode === "half" && x <= 7);
 
-        if (filled) {
+        if (isFilledSide) {
           if (isEdge) ctx.fillStyle = "#3b1b0e";
-          else if (x === 7 && y > 2 && y < 10) ctx.fillStyle = "#7a231b";
+          else if (x === 7 && y > 1 && y < 11) ctx.fillStyle = mode === "half" ? "#4a2514" : "#7a231b";
           else if ((x === 4 || x === 11) && y % 3 === 1) ctx.fillStyle = "#b82424";
           else if (y < 4 && (x === 3 || x === 4 || x === 10 || x === 11)) ctx.fillStyle = "#ff786e";
           else if (y > 7) ctx.fillStyle = "#a81d1d";
           else ctx.fillStyle = "#de2a2a";
-          if (y === 2 && x === 13) ctx.fillStyle = "#a87c49";
+          if (mode === "full" && y === 2 && x === 13) ctx.fillStyle = "#a87c49";
         } else {
           if (isEdge) ctx.fillStyle = "#523822";
           else if ((x === 7 || x === 8) && y > 2 && y < 9) ctx.fillStyle = "#2b1c11";
@@ -309,7 +310,183 @@ window.PaluSprites = (() => {
     return c;
   }
 
-  // 8. Palu Doom HUD Face (with Agent 014 turquoise lapel badge!)
+  // 7b. Desert Saguaro Cactus (chunky pixel art)
+  function createCactus(variant) {
+    const { c, ctx } = makeCanvas(40, 72);
+    const cx = 20;
+    // Main column
+    for (let y = 10; y < 70; y++) {
+      for (let x = cx - 5; x <= cx + 5; x++) {
+        if (y < 13 && (x < cx - 3 || x > cx + 3)) continue;
+        let col = "#3b7532";
+        if (x === cx - 5 || x === cx + 5 || y === 10) col = "#193616";
+        else if (x === cx - 2 || x === cx + 2) col = "#2a5724"; // vertical cactus ribs
+        else if (x === cx - 3) col = "#599e48";
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    // Left arm
+    const ly = variant === 0 ? 34 : 42;
+    for (let x = 7; x <= 15; x++) {
+      ctx.fillStyle = "#193616"; ctx.fillRect(x, ly - 1, 1, 9);
+      ctx.fillStyle = "#3b7532"; ctx.fillRect(x, ly, 1, 7);
+    }
+    for (let y = ly - 16; y <= ly + 6; y++) {
+      ctx.fillStyle = "#193616"; ctx.fillRect(6, y, 8, 1);
+      ctx.fillStyle = "#3b7532"; ctx.fillRect(7, y, 6, 1);
+      ctx.fillStyle = "#599e48"; ctx.fillRect(8, y, 2, 1);
+    }
+    // Right arm
+    const ry = variant === 0 ? 28 : 24;
+    for (let x = 25; x <= 33; x++) {
+      ctx.fillStyle = "#193616"; ctx.fillRect(x, ry - 1, 1, 9);
+      ctx.fillStyle = "#3b7532"; ctx.fillRect(x, ry, 1, 7);
+    }
+    for (let y = ry - 14; y <= ry + 6; y++) {
+      ctx.fillStyle = "#193616"; ctx.fillRect(27, y, 8, 1);
+      ctx.fillStyle = "#3b7532"; ctx.fillRect(28, y, 6, 1);
+      ctx.fillStyle = "#2a5724"; ctx.fillRect(31, y, 2, 1);
+    }
+    return c;
+  }
+
+  // 7c. Desert Sandstone Rock
+  function createDesertRock() {
+    const { c, ctx } = makeCanvas(38, 24);
+    for (let y = 5; y < 23; y++) {
+      const half = Math.min(17, Math.floor((y - 3) * 1.15));
+      for (let x = 19 - half; x <= 19 + half; x++) {
+        let col = "#a8794c";
+        if (x === 19 - half || x === 19 + half || y === 5 || y === 22) col = "#4f3219";
+        else if (y < 11 && x < 21) col = "#d1a16d";
+        else if (y > 17 || x > 26) col = "#7a522e";
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    return c;
+  }
+
+  // 7d. Dry Desert Grass / Scrub
+  function createDryShrub() {
+    const { c, ctx } = makeCanvas(28, 20);
+    const cols = ["#6e5a2b", "#967a3b", "#b89a50", "#c9ad63"];
+    for (let i = 0; i < 9; i++) {
+      const bx = 4 + i * 2;
+      const bh = 6 + ((i * 5) % 9);
+      const lean = (i - 4) * 1.2;
+      for (let s = 0; s < bh; s++) {
+        ctx.fillStyle = cols[Math.min(3, Math.floor((s / bh) * 4))];
+        ctx.fillRect(Math.round(bx + lean * (s / bh)), 19 - s, 1, 1);
+      }
+    }
+    return c;
+  }
+
+  // 7e. Ammo Magazine Pickup (glowing turquoise raygun power cell)
+  function createAmmoMag() {
+    const { c, ctx } = makeCanvas(22, 26);
+    ctx.fillStyle = "#14181f";
+    ctx.fillRect(4, 3, 14, 20);
+    ctx.fillStyle = "#6c7682";
+    ctx.fillRect(5, 4, 12, 18);
+    ctx.fillStyle = "#aeb8c2";
+    ctx.fillRect(6, 5, 3, 16);
+    // Glowing turquoise energy core window
+    ctx.fillStyle = "#08292c";
+    ctx.fillRect(7, 7, 8, 12);
+    ctx.fillStyle = "#29f5e0";
+    ctx.fillRect(8, 8, 6, 10);
+    ctx.fillStyle = "#d9fffb";
+    ctx.fillRect(10, 9, 2, 8);
+    // Top metallic cap
+    ctx.fillStyle = "#2a3038";
+    ctx.fillRect(6, 1, 10, 3);
+    ctx.fillStyle = "#48fff0";
+    ctx.fillRect(8, 2, 6, 1);
+    return c;
+  }
+
+  // 7f. Torn Notebook Clue Page (Bob's notebook with scribbled symbols)
+  function createCluePage() {
+    const { c, ctx } = makeCanvas(24, 26);
+    // Torn cream paper silhouette
+    for (let y = 2; y < 24; y++) {
+      const tornL = (y % 4 === 0) ? 4 : 3;
+      const tornR = (y % 5 === 0) ? 19 : 21;
+      for (let x = tornL; x <= tornR; x++) {
+        let col = "#f2e5c6";
+        if (x === tornL || x === tornR || y === 2 || y === 23) col = "#6b5435";
+        else if (y > 19 || x > 18) col = "#d9c59c";
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    // Faint notebook lines
+    ctx.fillStyle = "#b5c7d4";
+    for (let y = 6; y < 21; y += 4) ctx.fillRect(5, y, 13, 1);
+    // Mysterious scribbled symbols (spiral + "101" + eye!)
+    ctx.fillStyle = "#1f2937";
+    ctx.fillRect(6, 5, 5, 1);
+    ctx.fillRect(10, 6, 1, 4);
+    ctx.fillRect(7, 9, 4, 1);
+    ctx.fillRect(7, 7, 1, 2);
+    ctx.fillStyle = "#0ea5a4";
+    ctx.fillRect(13, 7, 4, 3);
+    ctx.fillStyle = "#1f2937";
+    ctx.fillRect(6, 13, 10, 1);
+    ctx.fillRect(6, 17, 7, 1);
+    ctx.fillRect(14, 16, 3, 3);
+    return c;
+  }
+
+  // 7g. Stick Bob's LEFT Wooden 4-Finger Hand (for his stretchy-arm pickup superpower!)
+  function createLeftHand(closed) {
+    const { c, ctx } = makeCanvas(28, 28);
+    // Wooden palm
+    ctx.fillStyle = "#472d14";
+    ctx.fillRect(8, 12, 12, 12);
+    ctx.fillStyle = "#9c713f";
+    ctx.fillRect(9, 13, 10, 10);
+    ctx.fillStyle = "#b88a52";
+    ctx.fillRect(10, 14, 3, 8);
+    // EXACTLY 4 WOODEN FINGERS (thumb on right + 3 fingers on top!)
+    if (closed) {
+      // Grabbing pose — 4 curled wooden fingers
+      ctx.fillStyle = "#472d14";
+      ctx.fillRect(7, 8, 4, 6);
+      ctx.fillRect(12, 7, 4, 7);
+      ctx.fillRect(17, 8, 4, 6);
+      ctx.fillRect(19, 14, 6, 5); // thumb
+      ctx.fillStyle = "#9c713f";
+      ctx.fillRect(8, 9, 2, 4);
+      ctx.fillRect(13, 8, 2, 5);
+      ctx.fillRect(18, 9, 2, 4);
+      ctx.fillRect(20, 15, 4, 3);
+    } else {
+      // Open reaching pose — 4 outstretched wooden fingers!
+      ctx.fillStyle = "#472d14";
+      ctx.fillRect(6, 3, 4, 10);  // finger 1
+      ctx.fillRect(11, 1, 4, 12); // finger 2
+      ctx.fillRect(16, 3, 4, 10); // finger 3
+      ctx.fillRect(20, 12, 7, 5); // finger 4 (thumb)
+      ctx.fillStyle = "#9c713f";
+      ctx.fillRect(7, 4, 2, 8);
+      ctx.fillRect(12, 2, 2, 10);
+      ctx.fillRect(17, 4, 2, 8);
+      ctx.fillRect(21, 13, 5, 3);
+      ctx.fillStyle = "#b88a52";
+      ctx.fillRect(7, 4, 1, 4);
+      ctx.fillRect(12, 2, 1, 5);
+      ctx.fillRect(17, 4, 1, 4);
+    }
+    return c;
+  }
+
+  // 8. STICK BOB (AGENT B / AGENT 014) DOOM HUD FACE
+  // Wooden plank head with smug half-lidded secret-agent eyes + raised left eyebrow,
+  // black tuxedo, white shirt, bow tie, carved "B" peek & turquoise Agent 014 badge!
   function createPaluFace(mood) {
     const { c, ctx } = makeCanvas(28, 28);
     ctx.fillStyle = "#161d22";
@@ -328,20 +505,20 @@ window.PaluSprites = (() => {
     ctx.fillRect(15, 22, 3, 3);
     ctx.fillRect(13, 23, 2, 1);
     ctx.fillRect(13, 26, 2, 1);
-    // Tiny turquoise AGENT 014 badge on right lapel
+    // Turquoise AGENT 014 badge on right lapel
     ctx.fillStyle = "#22d3c5";
     ctx.fillRect(18, 24, 4, 3);
     ctx.fillStyle = "#e0fffb";
     ctx.fillRect(19, 25, 2, 1);
 
     // Textured oak wooden plank head
-    for (let y = 3; y <= 21; y++) {
+    for (let y = 2; y <= 21; y++) {
       for (let x = 7; x <= 20; x++) {
         let col = "#9c713f";
-        if (x === 7 || x === 20 || y === 3) col = "#5c3d1e";
+        if (x === 7 || x === 20 || y === 2) col = "#5c3d1e";
         else if (x === 8 || x === 19) col = "#7d562d";
         else if (x === 10 || x === 15 || (x === 13 && y % 3 === 0)) col = "#825a2e";
-        else if (y === 4 || x === 12 || x === 17) col = "#b48750";
+        else if (y === 3 || x === 12 || x === 17) col = "#b48750";
         ctx.fillStyle = col;
         ctx.fillRect(x, y, 1, 1);
       }
@@ -349,9 +526,9 @@ window.PaluSprites = (() => {
 
     if (mood === "low" || mood === "dead") {
       ctx.fillStyle = "#3a2310";
-      ctx.fillRect(15, 4, 1, 4);
-      ctx.fillRect(16, 7, 1, 2);
-      ctx.fillRect(14, 8, 1, 2);
+      ctx.fillRect(15, 3, 1, 4);
+      ctx.fillRect(16, 6, 1, 2);
+      ctx.fillRect(14, 7, 1, 2);
     }
 
     ctx.fillStyle = "#0e0c0a";
@@ -373,8 +550,10 @@ window.PaluSprites = (() => {
       ctx.fillRect(22, 6, 3, 1);
       ctx.fillRect(3, 10, 2, 1);
     } else if (mood === "shoot") {
-      ctx.fillRect(9, 11, 3, 2);
-      ctx.fillRect(16, 11, 3, 2);
+      // Extra smug squint + raised eyebrow + grin
+      ctx.fillRect(9, 8, 3, 1);
+      ctx.fillRect(9, 11, 4, 2);
+      ctx.fillRect(15, 11, 4, 2);
       ctx.fillRect(11, 16, 6, 1);
       ctx.fillRect(10, 15, 1, 1);
       ctx.fillRect(17, 15, 1, 1);
@@ -389,8 +568,14 @@ window.PaluSprites = (() => {
       ctx.fillRect(10, 15, 1, 1);
       ctx.fillRect(17, 15, 1, 1);
     } else {
-      ctx.fillRect(10 + lookOffset, 10, 3, 3);
-      ctx.fillRect(15 + lookOffset, 10, 3, 3);
+      // Official Stick Bob half-lidded smug secret-agent eyes + raised left eyebrow!
+      ctx.fillRect(9 + lookOffset, 8, 4, 1); // raised smug left eyebrow
+      // Half-lidded dark eyes (flat top lid, rounded lower eye)
+      ctx.fillRect(9 + lookOffset, 10, 4, 2);
+      ctx.fillRect(10 + lookOffset, 12, 2, 1);
+      ctx.fillRect(15 + lookOffset, 10, 4, 2);
+      ctx.fillRect(16 + lookOffset, 12, 2, 1);
+      // Smug smile
       ctx.fillRect(12, 16, 4, 1);
       ctx.fillRect(11, 15, 1, 1);
       ctx.fillRect(16, 15, 1, 1);
@@ -399,7 +584,7 @@ window.PaluSprites = (() => {
     return c;
   }
 
-  // 9. Palu Full-Body Pixel Sprite for Title Screen (Agent 014 + silver egg raygun!)
+  // 9. STICK BOB FULL-BODY PIXEL SPRITE (Title & Intro — smug half-lid eyes, tuxedo + carved B + Agent 014 + Concept A raygun!)
   function createPaluFull() {
     const { c, ctx } = makeCanvas(36, 48);
     for (let y = 4; y < 22; y++) {
@@ -413,13 +598,16 @@ window.PaluSprites = (() => {
         ctx.fillRect(x, y, 1, 1);
       }
     }
+    // Smug half-lidded eyes + raised eyebrow + smile
     ctx.fillStyle = "#0d0b09";
-    ctx.fillRect(12, 11, 3, 3);
-    ctx.fillRect(17, 11, 3, 3);
-    ctx.fillRect(14, 17, 4, 1);
-    ctx.fillRect(13, 16, 1, 1);
-    ctx.fillRect(18, 16, 1, 1);
+    ctx.fillRect(11, 9, 3, 1);  // raised eyebrow
+    ctx.fillRect(11, 11, 4, 2); // half-lid left eye
+    ctx.fillRect(16, 11, 4, 2); // half-lid right eye
+    ctx.fillRect(14, 16, 4, 1);
+    ctx.fillRect(13, 15, 1, 1);
+    ctx.fillRect(18, 15, 1, 1);
 
+    // Black tuxedo
     for (let y = 22; y < 37; y++) {
       for (let x = 9; x < 23; x++) {
         ctx.fillStyle = (x === 9 || x === 22) ? "#111216" : (x + y) % 5 === 0 ? "#2a2d36" : "#1c1e24";
@@ -440,13 +628,13 @@ window.PaluSprites = (() => {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(20, 27, 2, 2);
 
-    // Thin stick arms
+    // Thin wooden stick arms
     ctx.fillStyle = "#7d562d";
     ctx.fillRect(7, 24, 2, 8);
     ctx.fillRect(5, 30, 3, 3);
     ctx.fillRect(23, 25, 4, 2);
     ctx.fillRect(26, 24, 2, 4);
-    // Mini silver egg raygun with turquoise core & eye muzzle
+    // Mini Concept A silver egg raygun
     ctx.fillStyle = "#7c8590";
     ctx.fillRect(25, 20, 7, 4);
     ctx.fillStyle = "#2ef2df";
@@ -765,8 +953,16 @@ window.PaluSprites = (() => {
     observer: [createObserverDrone(false), createObserverDrone(true)],
     orb: [createPurpleOrb(0), createPurpleOrb(1)],
     obstacle: createObstacle(),
-    heartFull: createWoodHeart(true),
-    heartEmpty: createWoodHeart(false),
+    cactus: [createCactus(0), createCactus(1)],
+    desertRock: createDesertRock(),
+    dryShrub: createDryShrub(),
+    ammoMag: createAmmoMag(),
+    cluePage: createCluePage(),
+    leftHandOpen: createLeftHand(false),
+    leftHandGrab: createLeftHand(true),
+    heartFull: createWoodHeart("full"),
+    heartHalf: createWoodHeart("half"),
+    heartEmpty: createWoodHeart("empty"),
     paluFace: {
       normal: createPaluFace("normal"),
       left: createPaluFace("left"),
