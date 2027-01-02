@@ -377,6 +377,21 @@
     #intro{display:none}
     html{scroll-behavior:auto}
   }
+
+  /* --- videos musicales --- */
+  .mv{display:block}
+  .mv-body{position:relative;z-index:1;padding:30px 22px 34px;text-align:center}
+  .mv-body h3{font-size:clamp(26px,5.6vw,40px);margin:6px 0 10px}
+  .mv-body .mv-desc{font-size:16px;color:#CDDCD5;max-width:520px;margin:0 auto 22px}
+  .mv video{display:block;width:100%;max-width:420px;height:auto;aspect-ratio:3/4;margin:0 auto;
+    background:#000;border:1px solid rgba(201,162,39,.28);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  .mv .song-actions{justify-content:center;margin-top:22px}
+  .mv .mv-meta{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:12px 0 0}
+  .video-link{margin:14px 0 0;font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+  .video-link a{color:var(--gold-lite);text-decoration:none;border-bottom:1px solid rgba(201,162,39,.45);padding-bottom:2px}
+  .video-link a:hover,.video-link a:focus-visible{color:var(--champagne);border-bottom-color:var(--champagne)}
+  @media(min-width:820px){.mv{display:block}}
+  @media(max-width:480px){.mv-body{padding:24px 14px 28px}}
 </style>
 <script>
 /* Language: English is the default at /. Spanish devices go to the Spanish page unless the visitor chose a language with the toggle. */
@@ -500,6 +515,7 @@
     <span class="nav-name">Twisted Rabbit</span>
     <div class="nav-links">
       <a href="#canciones">Songs</a>
+      <a href="#videos">Videos</a>
       <a href="#obras">Work</a>
       <a href="#cosmo">Cosmo</a>
       <a href="#contacto">Contact</a>
@@ -668,7 +684,7 @@
         <div class="song-actions">
           <a class="btn" download="Cosmo Berry - La voluntad sigue.mp3" href="assets/la-voluntad-sigue.mp3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>Download MP3</a>
         </div>
-        <!-- Future video for La voluntad sigue can go here (e.g. <video controls poster="assets/la-voluntad-sigue.jpg" src="..."></video> or a YouTube/Instagram link). -->
+        <p class="video-link"><a href="#videos">Watch the music video</a></p>
         <p class="hint">Turn it up.</p>
       </div>
     </article>
@@ -718,8 +734,27 @@
     </article>
   </section>
 
+  <section id="videos" class="reveal">
+    <div class="sec-head"><span class="num">II</span><h2>Music Videos</h2></div>
+
+    <article class="work mv" id="la-voluntad-sigue-video">
+      <div class="mv-body">
+        <p class="eyebrow eyebrow--turq">Official music video</p>
+        <h3>La voluntad sigue — Cosmo Berry</h3>
+        <p class="mv-desc">Official music video. Intro, Matrix-style lyrics, and the full song.</p>
+        <video controls playsinline preload="metadata" poster="assets/la-voluntad-sigue-video-poster.jpg" width="1080" height="1440">
+          <source src="assets/la-voluntad-sigue-video.mp4" type="video/mp4">
+        </video>
+        <div class="song-actions">
+          <a class="btn" download="La-Voluntad-Sigue-Cosmo-Berry-1080p.mp4" href="https://github.com/raymundoauna00-sudo/twisted-rabbit/releases/download/la-voluntad-sigue-video/La-Voluntad-Sigue-Cosmo-Berry-1080p.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3zM4 19h16v2H4z"/></svg>Download in HD (1080p)</a>
+        </div>
+        <p class="mv-meta">1080 × 1440 · 4:03 · MP4</p>
+      </div>
+    </article>
+  </section>
+
   <section id="obras" class="reveal">
-    <div class="sec-head"><span class="num">II</span><h2>Work</h2><span class="jump"><a href="#bob">Bob</a><a href="#palu">Palu</a></span></div>
+    <div class="sec-head"><span class="num">III</span><h2>Work</h2><span class="jump"><a href="#bob">Bob</a><a href="#palu">Palu</a></span></div>
 
     <article class="work" id="bob">
       <div class="work-art work-art--cover">
@@ -766,7 +801,7 @@
 
 
   <section id="tienda" class="reveal">
-    <div class="sec-head"><span class="num">III</span><h2>What's next</h2></div>
+    <div class="sec-head"><span class="num">IV</span><h2>What's next</h2></div>
     <div class="tiers">
       <div class="tier">
         <p class="eyebrow">Comic</p>
